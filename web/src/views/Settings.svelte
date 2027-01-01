@@ -54,7 +54,7 @@
     {#each groups as [name, list] (name)}{#if name}<h2>{name}</h2>{/if}
       {#each list as [key, Icon, label, state] (key)}<a href="#/settings/{key}" aria-current={section === key ? 'page' : undefined}><Icon size={17} strokeWidth={1.9} /><span class="cut">{label}</span>{#if state === 'bad'}<span class="state bad" title={t.sourceError}>!</span>{:else if state}<span class={['state lamp', state]} title={state === 'on' ? t.working : t.off}><span class="sr">{state === 'on' ? t.working : t.off}</span></span>{/if}<span class="chev"><ChevronRight size={16} /></span></a>{/each}
     {/each}
-    {#if !store.boot?.demo}<button class="btn plain out" onclick={logout}><LogOut size={16} />{t.logout}</button>{/if}
+    {#if store.boot?.login}<button class="btn plain out" onclick={logout}><LogOut size={16} />{t.logout}</button>{/if}
   </nav>
   <div class="pane">{#if s && section}<div class="col">
     <header><a class="btn plain icon backlink" href="#/settings" aria-label={t.back}><ArrowLeft size={19} /></a><h1>{title}</h1></header>
@@ -163,8 +163,8 @@
       <h2>{t.data}</h2><p class="muted">{t.backupHint}</p>
       <div class="two wrapflex"><a class="btn" href="/api/backup.sqlite" download>{t.downloadBackup}</a><a class="btn" href="/api/export.json" download>{t.exportJson}</a></div>
       <hr />
-      <h2>{t.changePassword}</h2>
-      <form onsubmit={password}><input type="text" autocomplete="username" value={store.boot?.user ?? ''} hidden readonly /><label class="field"><span>{t.oldPassword}</span><input type="password" bind:value={pw.old} autocomplete="current-password" required /></label><label class="field"><span>{t.newPassword}</span><input type="password" bind:value={pw.next} autocomplete="new-password" minlength="10" required /><small>{t.passwordHint}</small></label><div><button class="btn">{t.changePassword}</button></div></form>
+      {#if !store.boot?.login}<h2>{t.login}</h2><p class="muted">{t.loginOff}</p>{:else}<h2>{t.changePassword}</h2>
+      <form onsubmit={password}><input type="text" autocomplete="username" value={store.boot?.user ?? ''} hidden readonly /><label class="field"><span>{t.oldPassword}</span><input type="password" bind:value={pw.old} autocomplete="current-password" required /></label><label class="field"><span>{t.newPassword}</span><input type="password" bind:value={pw.next} autocomplete="new-password" minlength="10" required /><small>{t.passwordHint}</small></label><div><button class="btn">{t.changePassword}</button></div></form>{/if}
       <hr />
       <p class="muted about"><Bookmark size={15} />{brand.name}. {t.noTelemetry}{#if brand.repository}&nbsp;<a href={brand.repository} target="_blank" rel="noreferrer">GitHub</a>{/if}</p>
     {/if}

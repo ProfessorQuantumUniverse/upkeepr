@@ -14,7 +14,19 @@ export class Auth {
   constructor(private db: Db) {}
 
   needsSetup() {
-    return !config.demo && !this.db.get('SELECT 1 FROM users');
+    return !config.demo && config.login && !this.db.get('SELECT 1 FROM users');
+  }
+
+  /**
+   * Without a login, any website could point its own name at this server and read along
+   * through the browser (DNS rebinding). So only names that belong to a private network work.
+   */
+  knownHost(host: string | undefined) {
+    if (config.login || config.demo) return true;
+    if (!URL.canParse(`http://${host}`)) return false;
+    const name = new URL(`http://${host}`).hostname.replace(/\.$/, '');
+    if (config.publicUrl && URL.canParse(config.publicUrl) && new URL(config.publicUrl).hostname === name) return true;
+    return !name.includes('.') || /^[\d.]+$/.test(name) || /\.(local|localhost|lan|home|internal|home\.arpa|fritz\.box)$/.test(name);
   }
 
   private guard(ip: string) {

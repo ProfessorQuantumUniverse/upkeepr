@@ -89,7 +89,7 @@
 <svelte:window onkeydown={key} />
 
 {#if store.bootError}
-  <div class="empty center"><WifiOff size={34} strokeWidth={1.3} /><h2>{t.offline}</h2><button class="btn" onclick={() => location.reload()}>{t.retry}</button></div>
+  <div class="empty center"><WifiOff size={34} strokeWidth={1.3} /><h2>{store.wrongHost ? t.wrongHostTitle : t.offline}</h2>{#if store.wrongHost}<p class="muted">{t.wrongHost}</p>{/if}<button class="btn" onclick={() => location.reload()}>{t.retry}</button></div>
 {:else if store.boot && !store.boot.user}<Login />
 {:else if store.boot}
   <div class={['shell', { reading: inList && store.current !== null }]}>
@@ -111,7 +111,7 @@
         <button class={['btn plain icon', { spin: store.syncing }]} onclick={() => store.sync()} disabled={store.syncing || store.boot.demo} title={store.syncing ? t.syncing : t.sync} aria-label={t.sync}><RefreshCw size={16} /></button>
         <button class="btn plain icon" onclick={() => (store.modal = { kind: 'help' })} title="{t.shortcuts} (?)" aria-label={t.shortcuts}><Keyboard size={17} /></button>
         <a class={['btn plain icon', { on: store.page === 'settings' }]} href="#/settings" title={t.settings} aria-label={t.settings}><Cog size={17} /></a>
-        {#if !store.boot.demo}<button class="btn plain icon" onclick={logout} title={t.logout} aria-label={t.logout}><LogOut size={16} /></button>{/if}
+        {#if store.boot.login}<button class="btn plain icon" onclick={logout} title={t.logout} aria-label={t.logout}><LogOut size={16} /></button>{/if}
       </div>
     </aside>
     <div class="content">

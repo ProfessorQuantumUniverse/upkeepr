@@ -10,6 +10,7 @@ const { app, auth, scheduler } = createApp(ctx);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (i) => {
   console.log(`${brand.name} is running on port ${i.port}${config.demo ? ' (demo mode, nothing is saved)' : ''}`);
+  if (!config.login && !config.demo) console.log('\n  The login is switched off (LOGIN=false). Everyone who can reach this port can see and change everything.\n');
   if (auth.needsSetup()) console.log(`\n  Open the web interface to create your account.\n  Setup code: ${auth.setupCode}\n`);
 });
 // Longer than the usual idle time of reverse proxies, so they never pick a connection that is just closing.

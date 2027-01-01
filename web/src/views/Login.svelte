@@ -11,7 +11,7 @@
     e.preventDefault(); busy = true; error = '';
     try {
       await api('POST', setup ? '/setup' : '/login', { ...f, language: store.lang, timezone: zone });
-      store.boot = { setup: false, demo: false, user: f.name };
+      store.boot = { setup: false, demo: false, login: true, user: f.name };
       await store.enter();
     } catch (e) { error = store.error(e); } finally { busy = false; }
   }

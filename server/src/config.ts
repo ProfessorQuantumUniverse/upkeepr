@@ -14,6 +14,8 @@ export const config = {
   /** Only then are X-Forwarded-* headers believed. */
   trustProxy: bool(env.TRUST_PROXY),
   demo: bool(env.DEMO),
+  /** On unless it is clearly switched off, so a typo never opens the door. */
+  login: !/^(0|false|no|off)$/i.test((env.LOGIN ?? '').trim()),
   secretKey: env.SECRET_KEY || '',
   setupCode: env.SETUP_CODE || '',
 };

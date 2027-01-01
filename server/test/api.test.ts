@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { createApp, createContext } from '../src/app.ts';
+import { config } from '../src/config.ts';
 import { mockFetch } from './helpers.ts';
 
 let ctx: ReturnType<typeof createContext>;
@@ -118,4 +119,22 @@ it('saves a release window and plans with it', async () => {
   expect((await call('GET', '/today')).body.projects).toMatchObject([{ window: { total: 1 } }]);
   await call('PATCH', `/projects/${project}`, { release_window: null });
   expect((await call('GET', '/windows')).body).toEqual([]);
+});
+
+it('works without a login, but only under private names', async () => {
+  config.login = false;
+  config.publicUrl = 'https://box.example.org';
+  try {
+    const boot = (host: string) => made.app.request('/api/boot', { headers: { Host: host } });
+    expect(await (await boot('192.168.1.5:8080')).json()).toMatchObject({ setup: false, login: false, user: 'me' });
+    for (const ok of ['localhost:8080', '[::1]:8080', 'nas', 'nas.local', 'box.fritz.box', 'box.example.org']) expect((await boot(ok)).status, ok).toBe(200);
+    for (const bad of ['evil.example', 'box.example.org.evil.example', '1.2.3.4.evil.example', '']) expect((await boot(bad)).status, bad).toBe(403);
+    const headers = { Host: 'localhost', 'Content-Type': 'application/json' };
+    expect((await made.app.request('/api/state', { headers })).status).toBe(200);
+    // Other websites still cannot send anything.
+    expect((await made.app.request('/api/items', { method: 'POST', headers, body: '{"title":"x"}' })).status).toBe(403);
+  } finally {
+    config.login = true;
+    config.publicUrl = '';
+  }
 });

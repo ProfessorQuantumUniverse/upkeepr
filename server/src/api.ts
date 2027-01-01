@@ -83,12 +83,13 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
   api.use(bodyLimit({ maxSize: 2 * 1024 * 1024 }));
   api.use(async (c, next) => {
     c.header('Cache-Control', 'no-store');
+    if (!auth.knownHost(c.req.header('host'))) return c.json({ error: 'host' }, 403);
     // Other websites cannot set this header without a CORS permission, which is never given.
     if (c.req.method !== 'GET' && c.req.header('x-requested-with') !== 'app') return c.json({ error: 'csrf' }, 403);
     await next();
   });
 
-  api.get('/boot', (c) => c.json({ setup: auth.needsSetup(), demo: config.demo, user: config.demo ? 'demo' : (auth.check(getCookie(c, COOKIE))?.name ?? null), language: settings.get('general').language }));
+  api.get('/boot', (c) => c.json({ setup: auth.needsSetup(), demo: config.demo, login: config.login && !config.demo, user: config.demo ? 'demo' : !config.login ? 'me' : (auth.check(getCookie(c, COOKIE))?.name ?? null), language: settings.get('general').language }));
   api.get('/health', (c) => c.json({ ok: !!db.get('SELECT 1') }));
   api.post('/setup', async (c) => {
     const b = await json(c);
@@ -111,6 +112,10 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
       c.set('user', { id: 0, name: 'demo' });
       return next();
     }
+    if (!config.login) {
+      c.set('user', { id: 0, name: 'me' });
+      return next();
+    }
     const token = getCookie(c, COOKIE);
     const user = auth.check(token);
     if (!user) return c.json({ error: 'login' }, 401);
@@ -125,7 +130,7 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
     return c.json({ ok: true });
   });
   api.post('/password', async (c) => {
-    if (config.demo) throw new UserError('demo');
+    if (config.demo || !config.login) throw new UserError('demo');
     const b = await json(c);
     remember(c, await auth.changePassword(c.get('user').id, str(b.old, 500), str(b.next, 500), ip(c)));
     return c.json({ ok: true });

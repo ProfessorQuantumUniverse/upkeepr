@@ -1,27 +1,24 @@
 services:
-  tendbox:
+  upkeepr:
     build: .
     # Once an image is published, use this line instead of "build":
-    # image: ghcr.io/OWNER/tendbox:latest
-    container_name: tendbox
+    # image: ghcr.io/OWNER/upkeepr:latest
+    container_name: upkeepr
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "8080:8080" # change the first number if 8080 is taken
     environment:
-      # The address you open in the browser. Used for links in notifications.
-      PUBLIC_URL: ""
-      # Set to "true" when a reverse proxy (Nginx Proxy Manager, Caddy, Traefik) is in front.
-      TRUST_PROXY: "false"
-      # Your time zone, for example Europe/London. Used for "today" and the daily summary.
-      TZ: Etc/UTC
+      TZ: Etc/UTC # for example Europe/Berlin
+      LOGIN: "true" # "false" switches the login off, for private networks only
+      PUBLIC_URL: "" # the address you open in the browser, used for links in notifications
+      TRUST_PROXY: "false" # "true" behind a reverse proxy
     volumes:
-      - tendbox-data:/data
+      - upkeepr-data:/data
+    # The container needs no extra rights and writes only to /data.
     read_only: true
-    tmpfs:
-      - /tmp
+    tmpfs: [/tmp]
     cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
-  tendbox-data:
+  upkeepr-data:

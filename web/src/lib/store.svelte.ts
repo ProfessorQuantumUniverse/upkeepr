@@ -13,8 +13,9 @@ export const storeNames: Record<StoreName, string> = { github: 'GitHub', fdroid:
 type Modal = null | { kind: 'snooze'; ids: number[] } | { kind: 'new'; source: 'todo' | 'manual' } | { kind: 'help' } | { kind: 'customize' };
 
 class Store {
-  boot = $state<{ setup: boolean; demo: boolean; user: string | null } | null>(null);
+  boot = $state<{ setup: boolean; demo: boolean; login: boolean; user: string | null } | null>(null);
   bootError = $state(false);
+  wrongHost = $state(false);
   lang = $state<Lang>((read('lang') as Lang) || (navigator.language.startsWith('de') ? 'de' : 'en'));
   theme = $state(read('theme') || 'ink');
   page = $state<Page>('today');
@@ -57,7 +58,8 @@ class Store {
       this.boot = b;
       this.bootError = false;
       if (b.user) await this.enter();
-    } catch {
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'host') this.wrongHost = true;
       this.bootError = true;
     }
   }
