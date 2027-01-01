@@ -15,7 +15,7 @@ A self-hosted dashboard for people who look after open source projects. Issues, 
 
 You need Docker with Compose.
 
-1. Clone this repository and start it:
+1. Save [`compose.yaml`](compose.yaml) in an empty folder and start it there:
 
    ```sh
    docker compose up -d
@@ -31,12 +31,12 @@ You need Docker with Compose.
 
 <p align="center"><img src="docs/setup.jpg" width="620" alt="First start: setup code, user name and password"></p>
 
-This is the whole [`compose.yaml`](compose.yaml):
+This is the whole file:
 
 ```yaml
 services:
   upkeepr:
-    build: .
+    image: ghcr.io/professorquantumuniverse/upkeepr:latest # or "build: ." to build it yourself
     container_name: upkeepr
     restart: unless-stopped
     ports:
@@ -61,10 +61,10 @@ volumes:
 **Just looking?** The demo uses made-up data and saves nothing:
 
 ```sh
-docker build -t upkeepr . && docker run --rm -p 8080:8080 -e DEMO=true upkeepr
+docker run --rm -p 8080:8080 -e DEMO=true ghcr.io/professorquantumuniverse/upkeepr:latest
 ```
 
-**Update:** `git pull && docker compose up -d --build`
+**Update:** `docker compose pull && docker compose up -d`
 
 The [setup guide](docs/setup.md) explains the login, reverse proxies, backups, release windows and how to connect each source.
 

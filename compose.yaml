@@ -1,8 +1,6 @@
 services:
   upkeepr:
-    build: .
-    # Once an image is published, use this line instead of "build":
-    # image: ghcr.io/OWNER/upkeepr:latest
+    image: ghcr.io/professorquantumuniverse/upkeepr:latest # or "build: ." to build it yourself
     container_name: upkeepr
     restart: unless-stopped
     ports:
