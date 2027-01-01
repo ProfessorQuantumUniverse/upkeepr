@@ -1,0 +1,10 @@
+{
+  "name": "Tendbox",
+  "slug": "tendbox",
+  "tagline": {
+    "en": "One inbox for everything you maintain.",
+    "de": "Ein Eingang für alles, was du betreust."
+  },
+  "themeColor": "#0b0e14",
+  "repository": ""
+}

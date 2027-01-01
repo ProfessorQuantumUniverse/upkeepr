@@ -1,0 +1,27 @@
+services:
+  tendbox:
+    build: .
+    # Once an image is published, use this line instead of "build":
+    # image: ghcr.io/OWNER/tendbox:latest
+    container_name: tendbox
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # The address you open in the browser. Used for links in notifications.
+      PUBLIC_URL: ""
+      # Set to "true" when a reverse proxy (Nginx Proxy Manager, Caddy, Traefik) is in front.
+      TRUST_PROXY: "false"
+      # Your time zone, for example Europe/London. Used for "today" and the daily summary.
+      TZ: Etc/UTC
+    volumes:
+      - tendbox-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  tendbox-data:

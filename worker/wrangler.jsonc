@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
+  "name": "mail-inbox",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Created automatically on the first deploy.
+  "kv_namespaces": [{ "binding": "MAILS" }]
+  // Optional: also keep a copy in your normal mailbox (must be a verified address in Email Routing).
+  // , "vars": { "FORWARD_TO": "you@example.org" }
+}

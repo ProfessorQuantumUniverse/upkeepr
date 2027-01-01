@@ -1,0 +1,49 @@
+{
+  "name": "tendbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev:server": "tsx watch --env-file-if-exists=.env server/src/main.ts",
+    "dev:web": "vite",
+    "demo": "npm run build && node scripts/demo.mjs",
+    "build": "npm run build:web && npm run build:server",
+    "build:web": "vite build",
+    "build:server": "node scripts/build-server.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "icons": "node scripts/icons.mjs",
+    "start": "node dist/server.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.5",
+    "imapflow": "^2.15.1",
+    "marked": "^18.4.4",
+    "postal-mime": "^4.3.0",
+    "sanitize-html": "^2.19.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@lucide/svelte": "^1.95.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/imapflow": "^1.0.23",
+    "@types/node": "^22.20.8",
+    "@types/sanitize-html": "^2.16.2",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "sharp": "^0.35.6",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
