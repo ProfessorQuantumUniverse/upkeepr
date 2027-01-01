@@ -226,7 +226,7 @@ class Store {
 
     const t = this.t;
     const say = () => ({
-      done: t.didDone, reopen: t.didReopen, waiting: t.didWaiting, priority: t.didPriority, project: t.didProject, bundle: t.didBundle, unbundle: t.didUnbundle, read: t.didRead, unread: t.didUnread, delete: t.didDelete, mute: t.didMute,
+      done: t.didDone, reopen: t.didReopen, waiting: t.didWaiting, priority: t.didPriority, project: t.didProject, bundle: t.didBundle, unbundle: t.didUnbundle, read: t.didRead, unread: t.didUnread, delete: t.didDelete, mute: t.didMute, slot: t.didSlot,
     } as Record<string, string>)[action] ?? (typeof value === 'string' ? t.didRelease(storeNames[value as StoreName]) : t.didSnooze(new Intl.DateTimeFormat(this.lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(Number(value))));
     try {
       const call = api<{ undo: string | null; count: number }>('POST', '/actions', { ids, action, value });
@@ -328,6 +328,16 @@ class Store {
   date(t: number, time = false) {
     const sameYear = new Date(t).getFullYear() === new Date(this.now).getFullYear();
     return new Intl.DateTimeFormat(this.lang, { day: 'numeric', month: 'short', ...(sameYear && !time ? {} : { year: 'numeric' }), ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) }).format(t);
+  }
+  /** "Sun, Jan 4, 7:00 PM" */
+  when(t: number) {
+    return new Intl.DateTimeFormat(this.lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(t);
+  }
+  until(t: number) {
+    return this.t.inDays(this.duration(2 * this.now - t));
+  }
+  weekday(day: number, style: 'long' | 'short' = 'long') {
+    return new Intl.DateTimeFormat(this.lang, { weekday: style, timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + day));
   }
   duration(t: number) {
     const d = Math.max(0, Math.round((this.now - t) / 86_400_000));

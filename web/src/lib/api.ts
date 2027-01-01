@@ -29,6 +29,13 @@ export interface Item {
   priority: number; due: string | null; unread: number; reply: number; returned: number; upstream: string | null; parent_id: number | null;
   meta: Record<string, any>; created_at: number; activity_at: number; last_by: string | null; excerpt: string; hasNotes: boolean; children?: number;
 }
+export interface Schedule { day: number; time: string; cutoffDay: number; cutoffTime: string; every: number; anchor: string; tz: string }
+export type Bucket = 'now' | 'later' | 'none';
+export type WindowState = 'open' | 'closed' | 'due';
+export interface ReleaseWindow {
+  project: number; state: WindowState; cutoff: number; release: number; next: { cutoff: number; release: number }; done: number; total: number; later: number; none: number;
+  lists: Record<Bucket, (Item & { finished: boolean })[]>;
+}
 export type StoreName = 'github' | 'fdroid' | 'play';
 export interface Lag { behind: number; since: number | null }
 export type WhyKind = 'failed' | 'built' | 'waiting' | 'manual' | 'unseen' | 'rejected' | 'approved' | 'unsent' | 'queued' | 'review' | 'draft' | 'missing';
@@ -38,13 +45,14 @@ export type Block = (typeof BLOCKS)[number];
 export type ListName = Exclude<Block, 'projects'>;
 export interface Today {
   blocks: Block[]; lists: Record<ListName, Item[]>; stores: { project: number; store: 'fdroid' | 'play'; lag: Lag | null; why: Why | null }[];
-  projects: { project: number; open: number; replies: number; stars: { now: number; gained: number } | null; version: string | null; unreleased: number; behind: ('fdroid' | 'play')[] }[];
+  projects: { project: number; open: number; replies: number; stars: { now: number; gained: number } | null; version: string | null; unreleased: number; window: { release: number; state: WindowState; done: number; total: number } | null; behind: ('fdroid' | 'play')[] }[];
 }
 export interface Attachment { id: number; name: string; mime: string; size: number; stored: number }
 export interface Message { id: number; kind: string; author: string | null; mine: number; bot: number; body: string; rendered: string | null; html: string | null; url: string | null; created_at: number; attachments: Attachment[] }
-export interface Detail extends Item { body: string; rendered: string | null; html: string | null; notes: string; messages: Message[]; attachments: Attachment[]; bundle: Item[]; parent: Item | null }
+export interface Detail extends Item {
+  plan: { bucket: Bucket | null; release: number; next: number } | null; body: string; rendered: string | null; html: string | null; notes: string; messages: Message[]; attachments: Attachment[]; bundle: Item[]; parent: Item | null }
 export interface Repo { id: number; name: string; private: boolean; archived: boolean; fork: boolean; gone: boolean; error: string | null }
-export interface Project { id: number; name: string; color: string; hidden: boolean; aliases: string[]; fdroid_id: string | null; play_id: string | null; release_repo: number | null; repos: Repo[] }
+export interface Project { id: number; name: string; color: string; hidden: boolean; aliases: string[]; fdroid_id: string | null; play_id: string | null; release_repo: number | null; release_window: Schedule | null; repos: Repo[] }
 export interface ModuleState { on: boolean; running: boolean; lastOk: number | null; error: string | null }
 export interface State {
   revision: number; counts: { open: number; projects: Record<string, number>; bots: number; waiting: number; snoozed: number; todos: number; todoProjects: Record<string, number> };

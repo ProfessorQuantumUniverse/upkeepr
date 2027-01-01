@@ -102,6 +102,11 @@
             <select value={d.project_id ? String(d.project_id) : ''} onchange={(e) => act('project', e.currentTarget.value ? Number(e.currentTarget.value) : null)}><option value="">{t.unsorted}</option>{#each store.projects as p (p.id)}<option value={String(p.id)}>{p.name}</option>{/each}</select>
           </label>
         {/if}
+        {#if d.plan && (d.plan.bucket || d.status !== 'done')}{const plan = $derived(d.plan)}
+          <Menu label={t.release} left text>
+            {#snippet icon()}<Package size={14} />{plan.bucket === 'now' ? store.date(plan.release) : plan.bucket === 'later' ? store.date(plan.next) : t.notPlanned}{/snippet}
+            {#snippet children(close)}{#each [['now', `${t.release}: ${store.when(plan.release)}`], ['later', `${t.release}: ${store.when(plan.next)}`], ['none', t.notPlanned]] as [b, label] (b)}<button aria-pressed={plan.bucket === b} onclick={() => { close(); if (plan.bucket !== b) void act('slot', b); }}><span class="on">{#if plan.bucket === b}<Check size={15} />{/if}</span>{label}</button>{/each}<a href="#/releases/{d.project_id}" class="muted"><span class="on"></span>{t.planAll}</a>{/snippet}
+          </Menu>{/if}
         {#if d.reply}<span class="tag strong">{t.newReply}</span>{/if}
         {#if d.returned && d.meta.released}<span class="tag strong">{t.isOut(d.meta.released.version, storeNames[d.meta.released.store as 'github'])}</span>{/if}
         {#if d.source === 'security'}<span class="tag danger">{t.confidential}</span>{#if t.severity[d.meta.severity]}<span class="tag">{t.severity[d.meta.severity]}</span>{/if}{/if}
@@ -152,6 +157,7 @@
 </article>
 
 <style>
+  .on { width: 15px; display: flex; flex: none; }
   article { height: 100%; display: flex; flex-direction: column; min-width: 0; }
   header { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--line); min-height: 55px; }
   .actions { flex: 1; display: flex; gap: 6px; align-items: center; } .gap { flex: 1; } .back { display: none; margin-left: -8px; }

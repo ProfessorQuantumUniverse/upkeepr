@@ -19,6 +19,7 @@ import { testImap } from './sources/imap.ts';
 import { Play } from './sources/play.ts';
 import { stats } from './stats.ts';
 import { today } from './today.ts';
+import { bucketOf, markReleased, parseSchedule, slotFor, windowOf, windows } from './windows.ts';
 import { escapeHtml, renderMarkdown } from './text.ts';
 
 const COOKIE = 'session';
@@ -145,7 +146,7 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
   const publicProjects = () => {
     const repos = projects.repos();
     return projects.all().map((p) => ({
-      ...p, hidden: !!p.hidden, aliases: JSON.parse(p.aliases),
+      ...p, hidden: !!p.hidden, aliases: JSON.parse(p.aliases), release_window: p.release_window ? JSON.parse(p.release_window) : null,
       repos: repos.filter((r) => r.project_id === p.id).map((r) => ({ id: r.id, name: r.full_name, private: !!r.private, archived: !!r.archived, fork: !!r.fork, gone: !!r.gone, error: r.last_error })),
     }));
   };
@@ -157,6 +158,8 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
   const zone = (c: C) => c.req.query('tz') || settings.get('general').timezone || undefined;
   api.get('/today', (c) => c.json(today(ctx, zone(c))));
   api.get('/releases', (c) => c.json(releaseOverview(ctx)));
+  api.get('/windows', (c) => c.json(windows(ctx)));
+  api.post('/windows/:project/released', (c) => c.json({ undo: markReleased(ctx, Number(c.req.param('project'))) }));
   api.get('/stats', (c) => c.json(stats(ctx, Math.min(1095, Math.max(7, Number(c.req.query('days')) || 90)))));
   api.post('/sync', (c) => {
     resetThrottle();
@@ -189,7 +192,9 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
     if (!d) return c.json({ error: 'not-found' }, 404);
     const bundle = db.all<ItemRow>('SELECT * FROM items WHERE parent_id = ? ORDER BY created_at', id).map((r) => items.brief(r));
     const parent = d.parent_id ? items.byId(d.parent_id) : null;
-    return c.json({ ...d, reply: +(!!d.reply || bundle.some((b) => b.reply)), bundle, parent: parent ? items.brief(parent) : null });
+    const w = d.parent_id ? null : windowOf(ctx, d.project_id);
+    const plan = w && { bucket: bucketOf(items.byId(id)!, w), release: w.release, next: w.next.release };
+    return c.json({ ...d, plan, reply: +(!!d.reply || bundle.some((b) => b.reply)), bundle, parent: parent ? items.brief(parent) : null });
   });
   api.post('/items', async (c) => {
     const b = await json(c);
@@ -222,7 +227,7 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
     if (!ids.length) throw new UserError('Nothing selected');
     if (b.action === 'mute') return c.json(items.mute(ids, () => settings.get('general').bots, (bots) => settings.set('general', { bots })));
     if (!ACTIONS.includes(b.action)) throw new UserError('Unknown action');
-    return c.json(items.act(ids, b.action as Action, b.value));
+    return c.json(items.act(ids, b.action as Action, b.action === 'slot' ? slotFor(ctx, ids, b.value) : b.value));
   });
   api.post('/undo/:id', (c) => c.json({ ok: items.undo(c.req.param('id')) }));
   api.get('/attachments/:id', (c) => {
@@ -267,6 +272,7 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
       if (b.release_repo !== null && !db.get('SELECT 1 FROM repos WHERE id = ? AND project_id = ?', Number(b.release_repo), id)) throw new UserError('Unknown project');
       patch.release_repo = b.release_repo === null ? null : Number(b.release_repo);
     }
+    if ('release_window' in b) patch.release_window = b.release_window === null ? null : JSON.stringify(parseSchedule(b.release_window, p.release_window ? JSON.parse(p.release_window) : null));
     if ('hidden' in b) {
       patch.hidden = +!!b.hidden;
       // Showing a project again imports it like new, without a wave of notifications.

@@ -1,4 +1,5 @@
 import { type Context, dayOf } from './context.ts';
+import { zoned } from './windows.ts';
 import type { Incoming, IncomingMessage } from './items.ts';
 
 const H = 3_600_000;
@@ -46,6 +47,13 @@ export function seedDemo(ctx: Context) {
   settings.putKv(`fdroid.why.${P.Pocketleaf}`, JSON.stringify({ kind: 'failed', url: 'https://example.org/build-log' }));
   settings.putKv(`play.why.${P.Pocketleaf}`, JSON.stringify({ kind: 'review', version: '3.4.1' }));
   for (const [name, tag, count] of [['Pocketleaf', 'v3.4.1', 7], ['Tidewatch', 'v1.9.0', 23], ['grepgarden', '0.14.0', 12]] as const) settings.putKv(`unreleased.${R[P[name]!]!.id}`, JSON.stringify({ tag, count, url: 'https://example.org/compare' }));
+
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const weekdayOf = (d: string) => new Date(d).getUTCDay();
+  // The cutoff was last night, the release is in two days.
+  const last = zoned(day(-1), '20:00', tz);
+  db.update('projects', P.grepgarden!, { release_window: JSON.stringify({ day: weekdayOf(day(2)), time: '19:00', cutoffDay: weekdayOf(day(-1)), cutoffTime: '20:00', every: 1, anchor: day(2), tz, since: now - 30 * D }) });
+  settings.putKv(`window.done.${P.grepgarden}`, JSON.stringify({ release: zoned(day(-5), '19:00', tz), at: now - 5 * D }));
 
   /* Statistics */
   db.tx(() => {
@@ -105,6 +113,10 @@ export function seedDemo(ctx: Context) {
   add('Tidewatch', { source: 'issue', number: 133, title: 'Dark map style', author: 'moonharbor', body: 'The map is very bright at night.', meta: { labels: ['enhancement'] } }, 500, { status: 'snoozed', snooze_until: now + 6 * D });
   add('Tidewatch', { source: 'issue', number: 138, title: 'Wind speed is rounded wrongly', author: 'halyard', body: 'It shows 9 knots instead of 10. Thanks for the quick fix, when will it be released?', meta: { labels: ['bug'], merged: false } }, 90, { status: 'snoozed', snooze_release: 'fdroid', upstream: 'closed' });
   add('grepgarden', { source: 'security', title: 'Crafted file name can write outside of the output folder', author: 'sable-finch', body: '### Summary\nA file name that contains `../` is not checked when `--export` is used.\n\n### Impact\nFiles outside of the chosen folder can be overwritten.', url: 'https://example.org/advisory', upstream: 'open', meta: { severity: 'high' } }, 19, { priority: 3, unread: 1 });
+  const before = (h: number) => Math.round((now - last) / H) + h;
+  add('grepgarden', { source: 'pr', number: 74, title: 'Show line numbers with --count', author: 'quillfeather', upstream: 'closed', closedAt: now - 2 * D, meta: { labels: [], merged: true } }, before(90));
+  add('grepgarden', { source: 'issue', number: 72, title: 'Wrong colors when output is piped', author: 'osprey-lane', upstream: 'closed', closedAt: now - 3 * D, meta: { labels: ['bug'] } }, before(130));
+  add('grepgarden', { source: 'pr', number: 70, title: 'Rewrite the config parser', author: 'tarn-river', upstream: 'open', meta: { labels: [] } }, before(300), { slot: 'none', unread: 0 });
   add('Pocketleaf', { source: 'crash', title: 'IllegalStateException · LibraryScan.onResume', author: null, url: 'https://example.org/vitals', body: 'Exception java.lang.IllegalStateException: Scan already running\n  at org.example.pocketleaf.library.LibraryScan.onResume (LibraryScan.kt:58)\n  at android.app.Activity.performResume (Activity.java:8901)', meta: { users: 37, reports: 112, firstCode: 330, lastCode: 340 } }, 44, { priority: 2 });
   add('Kettle Timer', { source: 'issue', number: 41, title: 'Typo in the French translation', author: 'baguette-fan', body: '“Minuteur” is missing an r.', meta: { labels: ['l10n'] } }, 700, { status: 'done', done_reason: 'upstream', done_at: now - 2 * D, upstream: 'closed' });
   for (const [project, n, title] of [['Pocketleaf', 320, 'Bump kotlin from 2.3.10 to 2.3.20'], ['Pocketleaf', 319, 'Bump androidx.core from 1.18.0 to 1.19.0'], ['Tidewatch', 142, 'Update Gradle to v9.4'], ['grepgarden', 78, 'Bump regex from 1.12.1 to 1.12.3']] as const)

@@ -9,7 +9,7 @@ export type Status = 'open' | 'waiting' | 'snoozed' | 'done';
 export interface ItemRow {
   id: number; source: Source; ext_id: string | null; project_id: number | null; repo_id: number | null; number: number | null;
   title: string; body: string; html: string | null; url: string | null; author: string | null; mine: number; bot: number;
-  status: Status; done_reason: string | null; done_at: number | null; snooze_until: number | null; snooze_release: string | null; priority: number; due: string | null;
+  status: Status; done_reason: string | null; done_at: number | null; snooze_until: number | null; snooze_release: string | null; slot: string | null; priority: number; due: string | null;
   unread: number; reply: number; returned: number; upstream: string | null; notes: string; parent_id: number | null;
   meta: string; created_at: number; activity_at: number; last_by: string | null;
 }
@@ -29,13 +29,13 @@ export interface Happening {
   type: 'new' | 'reply'; item: ItemRow; message?: IncomingMessage;
 }
 
-const UNDO_FIELDS = ['status', 'done_reason', 'done_at', 'snooze_until', 'snooze_release', 'priority', 'unread', 'reply', 'returned', 'parent_id', 'project_id', 'bot', 'due', 'title', 'body', 'url', 'notes'] as const;
+const UNDO_FIELDS = ['status', 'done_reason', 'done_at', 'snooze_until', 'snooze_release', 'slot', 'priority', 'unread', 'reply', 'returned', 'parent_id', 'project_id', 'bot', 'due', 'title', 'body', 'url', 'notes'] as const;
 /** A bundle shows "new reply" as long as anything in it has one. */
 const REPLY = '(i.reply = 1 OR EXISTS (SELECT 1 FROM items r WHERE r.parent_id = i.id AND r.reply = 1))';
 const PRIO_ORDER = 'CASE i.priority WHEN 3 THEN 0 WHEN 2 THEN 1 WHEN 0 THEN 2 ELSE 3 END';
 const VISIBLE = '(i.project_id IS NULL OR i.project_id NOT IN (SELECT id FROM projects WHERE hidden = 1))';
 
-export const ACTIONS = ['done', 'reopen', 'snooze', 'waiting', 'priority', 'project', 'bundle', 'unbundle', 'read', 'unread', 'delete'] as const;
+export const ACTIONS = ['done', 'reopen', 'snooze', 'waiting', 'priority', 'project', 'bundle', 'unbundle', 'read', 'unread', 'delete', 'slot'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export class UserError extends Error {}
@@ -223,7 +223,7 @@ export class Items {
 
   /* ---------- What the maintainer does ---------- */
 
-  private remember(undo: () => void) {
+  remember(undo: () => void) {
     const id = randomToken(9);
     this.undos.set(id, undo);
     if (this.undos.size > 100) this.undos.delete(this.undos.keys().next().value!);
@@ -340,6 +340,10 @@ export class Items {
             if (i.parent_id) this.db.update('items', id, { parent_id: null });
             else this.db.run('UPDATE items SET parent_id = NULL WHERE parent_id = ?', id);
           }
+          break;
+        case 'slot':
+          if (value !== 'none' && !/^\d{10,}$/.test(String(value))) throw new UserError('Invalid request');
+          set({ slot: String(value) });
           break;
         case 'read':
           set(seen);

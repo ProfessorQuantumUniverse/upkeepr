@@ -102,3 +102,20 @@ it('snoozes until a release', async () => {
   await call('POST', `/undo/${undo}`);
   expect((await call('GET', `/items/${id}`)).body).toMatchObject({ status: 'open', snooze_release: null });
 });
+
+it('saves a release window and plans with it', async () => {
+  await setup();
+  const project = (await call('POST', '/projects', { name: 'App' })).body.id;
+  const release_window = { day: 0, time: '19:00', cutoffDay: 3, cutoffTime: '23:59', every: 1, anchor: '2026-03-08', tz: 'Europe/Berlin' };
+  expect((await call('PATCH', `/projects/${project}`, { release_window: { ...release_window, day: 9 } })).status).toBe(400);
+  expect((await call('PATCH', `/projects/${project}`, { release_window })).status).toBe(200);
+  expect((await call('GET', '/state')).body.projects[0].release_window).toMatchObject(release_window);
+  const { id } = (await call('POST', '/items', { title: 'Changelog', project_id: project })).body;
+  expect((await call('GET', `/items/${id}`)).body.plan.bucket).toBe('none');
+  await call('POST', '/actions', { ids: [id], action: 'slot', value: 'now' });
+  expect((await call('GET', `/items/${id}`)).body.plan.bucket).toBe('now');
+  expect((await call('GET', '/windows')).body[0]).toMatchObject({ project, total: 1, done: 0 });
+  expect((await call('GET', '/today')).body.projects).toMatchObject([{ window: { total: 1 } }]);
+  await call('PATCH', `/projects/${project}`, { release_window: null });
+  expect((await call('GET', '/windows')).body).toEqual([]);
+});

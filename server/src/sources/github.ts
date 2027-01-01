@@ -116,7 +116,7 @@ async function syncRepo(ctx: Context, gh: GitHub, repo: Repo, me: Set<string>) {
       source: i.pull_request ? 'pr' : 'issue', extId: String(i.id), projectId: repo.project_id, repoId: repo.id, number: i.number,
       title: i.title, body: i.body ?? '', url: i.html_url, ...who(i.user), upstream: i.state === 'closed' ? 'closed' : 'open',
       closedAt: i.closed_at ? ms(i.closed_at) : null, createdAt: ms(i.created_at),
-      meta: { labels: (i.labels ?? []).map((l: any) => (typeof l === 'string' ? l : l.name)), draft: !!i.draft, merged: !!i.pull_request?.merged_at },
+      meta: { labels: (i.labels ?? []).map((l: any) => (typeof l === 'string' ? l : l.name)), draft: !!i.draft, merged: !!i.pull_request?.merged_at, dropped: i.state === 'closed' && ['not_planned', 'duplicate'].includes(i.state_reason) },
     }, first);
     byNumber.set(i.number, r.id);
     if (r.isNew) fresh.add(r.id);

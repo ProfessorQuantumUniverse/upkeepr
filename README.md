@@ -84,9 +84,14 @@ Set `PUBLIC_URL` to the full address, for example `https://tendbox.example.org`,
 | **Inbox** | Issues, pull requests, reviews, mails and your own notes from elsewhere. With priority, snooze (until a date, or until the next release is out), waiting for a reply, private notes, reply templates, search and multi-select. Several reports of the same problem can be bundled |
 | **To-dos** | Your own tasks with a due date, with or without a project |
 | **Releases** | The current version on GitHub, F-Droid and Google Play, how far a store is behind and why, for example a failed F-Droid build or a running review. A small number shows the commits since the last release |
+| **Release windows** | For projects with fixed release dates, for example every Sunday at 19:00 with a cutoff on Wednesday |
 | **Statistics** | Stars, forks, downloads, views and clones over time. Other dashboards can be embedded |
 
 ![Releases: one app is behind in two stores](docs/releases.jpg)
+
+![Release window: what goes into this release and what into the next one](docs/release-window.jpg)
+
+Release windows are off by default. Turn them on per project under **Settings → Projects**. Issues, pull requests, security reports and crashes that come in until the cutoff are planned for the next release, later ones for the release after. What is not finished in time moves on by itself. You can move every entry by hand, add to-dos, mails and reviews, and copy the finished ones as a list for your release notes. A release counts as out when it appears on GitHub, or when you say so.
 
 ![Statistics over 90 days](docs/statistics.jpg)
 

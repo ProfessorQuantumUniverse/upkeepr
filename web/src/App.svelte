@@ -21,7 +21,7 @@
   // Releases and statistics can show a single project too, everything else leads to the inbox.
   const scoped = $derived(inList || ((store.page === 'releases' || (store.page === 'stats' && !store.sub)) && store.filters.project !== 'none'));
   const counts = $derived((store.page === 'todos' ? c?.todoProjects : c?.projects) ?? {});
-  const pick = (id: string) => { const next = store.filters.project === id ? '' : id; if (inList) store.setFilter({ project: next }); else if (scoped && id !== 'none') store.filters.project = next; else { store.filters.project = id; store.go('inbox'); } };
+  const pick = (id: string) => { const next = store.filters.project === id ? '' : id; if (inList) store.setFilter({ project: next }); else if (scoped && id !== 'none') { store.filters.project = next; if (store.page === 'releases' && store.sub) store.go('releases'); } else { store.filters.project = id; store.go('inbox'); } };
   $effect(() => { document.documentElement.lang = store.lang; });
   $effect(() => { document.title = c?.open ? `(${c.open}) ${brand.name}` : brand.name; });
   let hideWarning = $state('');

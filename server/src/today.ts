@@ -1,5 +1,6 @@
 import { type Context, dayOf } from './context.ts';
 import { releaseOverview } from './releases.ts';
+import { windows } from './windows.ts';
 
 const DAY = 86_400_000;
 
@@ -32,8 +33,9 @@ function projectRows(ctx: Context, releases: ReturnType<typeof releaseOverview>,
     const s = stars.get(r.project_id) ?? { now: 0, gained: 0 };
     stars.set(r.project_id, { now: s.now + total, gained: s.gained + total - (at(week) ?? total) });
   }
+  const planned = new Map(windows(ctx, now).map((w) => [w.project, { release: w.release, state: w.state, done: w.done, total: w.total }]));
   return releases.map((r) => ({
     project: r.project, open: open[r.project] ?? 0, replies: replies.get(r.project) ?? 0, stars: stars.get(r.project) ?? null,
-    version: r.github?.version ?? null, unreleased: r.unreleased?.count ?? 0, behind: (['fdroid', 'play'] as const).filter((s) => r[s]?.lag?.behind),
+    version: r.github?.version ?? null, unreleased: r.unreleased?.count ?? 0, window: planned.get(r.project) ?? null, behind: (['fdroid', 'play'] as const).filter((s) => r[s]?.lag?.behind),
   }));
 }

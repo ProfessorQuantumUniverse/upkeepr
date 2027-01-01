@@ -51,6 +51,7 @@
             <span class="facts muted">
               {#if p.replies}<span class="reply">{t.newReplies(p.replies)}</span>{/if}
               {#if p.version}<span class="num">{p.version}{#if p.unreleased}<small title={t.unreleased(p.unreleased)}>+{store.num(p.unreleased)}</small>{/if}</span>{/if}
+              {#if p.window}<span class={{ late: p.window.state === 'due' }}>{t.release} {p.window.state === 'due' ? t.stateDue.toLowerCase() : new Intl.DateTimeFormat(store.lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(p.window.release)} <span class="num">{p.window.done}/{p.window.total}</span></span>{/if}
               {#each p.behind as s (s)}<span class="late"><Triangle size={9} fill="currentColor" aria-hidden="true" />{storeNames[s]}<span class="sr">{t.storeBehind(storeNames[s])}</span></span>{/each}
               {#if p.stars}<span class="stars num" title={t.starsWeek}><Star size={12} aria-hidden="true" />{store.num(p.stars.now)}{#if p.stars.gained}<b>{p.stars.gained > 0 ? '+' : '−'}{store.num(Math.abs(p.stars.gained))}</b>{/if}</span>{/if}
             </span>

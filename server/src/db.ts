@@ -75,6 +75,11 @@ const migrations = [
   );
   CREATE VIRTUAL TABLE search USING fts5(title, body, thread, tokenize = 'trigram remove_diacritics 1');
   `,
+  `
+  ALTER TABLE projects ADD COLUMN release_window TEXT;
+  -- In which release: empty = by date, 'none' = not planned, otherwise the time of the release.
+  ALTER TABLE items ADD COLUMN slot TEXT;
+  `,
 ];
 
 type Row = Record<string, any>;

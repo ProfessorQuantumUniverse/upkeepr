@@ -1,11 +1,12 @@
 <script lang="ts">
   import { ChevronDown, Eye, EyeOff, Trash2 } from '@lucide/svelte';
   import { api, type Project } from '../lib/api.ts';
+  import WindowForm from './WindowForm.svelte';
   import { store } from '../lib/store.svelte.ts';
   let { p }: { p: Project } = $props();
   const t = $derived(store.t);
   let open = $state(false);
-  const fill = () => ({ name: p.name, color: p.color, aliases: p.aliases.join(', '), fdroid_id: p.fdroid_id ?? '', play_id: p.play_id ?? '', release_repo: p.release_repo ? String(p.release_repo) : '' });
+  const fill = () => ({ name: p.name, color: p.color, aliases: p.aliases.join(', '), fdroid_id: p.fdroid_id ?? '', play_id: p.play_id ?? '', release_repo: p.release_repo ? String(p.release_repo) : '', release_window: p.release_window });
   let f = $state(fill());
   const patch = async (b: object) => { try { await api('PATCH', `/projects/${p.id}`, b); await store.loadState(); return true; } catch (e) { store.fail(e); return false; } };
   const save = async (e: Event) => { e.preventDefault(); if (await patch({ ...$state.snapshot(f), aliases: f.aliases.split(','), release_repo: f.release_repo ? Number(f.release_repo) : null })) { open = false; store.toast(t.saved); } };
@@ -26,6 +27,7 @@
       <label class="field"><span>{t.aliases}</span><input bind:value={f.aliases} /><small>{t.aliasesHint}</small></label>
       {#if p.repos.length > 1}<label class="field"><span>{t.releaseRepo}</span><select bind:value={f.release_repo}><option value="">{t.releaseAuto}</option>{#each p.repos as r (r.id)}<option value={String(r.id)}>{r.name}</option>{/each}</select></label>{/if}
       {#each p.repos as r (r.id)}<label class="field"><span>{t.belongsTo} <span class="mono muted">{r.name}</span></span><select value={String(p.id)} onchange={(e) => assign(r.id, e.currentTarget.value)}><option value={String(p.id)}>{t.ownProject}</option>{#each (store.data?.projects ?? []).filter((x) => x.id !== p.id) as x (x.id)}<option value={String(x.id)}>{x.name}</option>{/each}</select></label>{/each}
+      <WindowForm bind:value={f.release_window} />
       <div class="end"><button class="btn primary">{t.save}</button>{#if !p.repos.length}<button type="button" class="btn danger" onclick={remove}><Trash2 size={15} />{t.delete}</button>{/if}</div>
     </form>
   {/if}

@@ -3,7 +3,7 @@ import type { Db } from './db.ts';
 /** Dots stay distinguishable on dark and light surfaces. The name always stands next to them. */
 export const COLORS = ['#e5735f', '#5b9bd5', '#6fb07f', '#e0a84c', '#4fb3b0', '#d987a8', '#a98bd0', '#9aa84f', '#c98a5b', '#7f92a8'];
 
-export interface Project { id: number; name: string; color: string; hidden: number; aliases: string; fdroid_id: string | null; play_id: string | null; release_repo: number | null }
+export interface Project { id: number; name: string; color: string; hidden: number; aliases: string; fdroid_id: string | null; play_id: string | null; release_repo: number | null; release_window: string | null }
 export interface Repo {
   id: number; gh_id: number | null; full_name: string; project_id: number; private: number; archived: number; fork: number; gone: number;
   cursor: string | null; full_scan_at: number; stars_backfilled: number; last_error: string | null;
