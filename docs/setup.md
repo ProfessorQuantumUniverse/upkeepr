@@ -53,7 +53,22 @@ docker compose start
 
 ## Release windows
 
-Release windows are off by default. Turn them on per project under **Settings → Projects**. Issues, pull requests, security reports and crashes that come in until the cutoff are planned for the next release, later ones for the release after. What is not finished in time moves on by itself. You can move every entry by hand, add to-dos, mails and reviews, and copy the finished ones as a list for your release notes. A release counts as out when it appears on GitHub, or when you say so.
+Release windows are off by default. Turn them on per project under **Settings → Projects**. Issues, pull requests, security reports and crashes that come in until the cutoff are planned for the next release, later ones for the release after. What is not finished in time moves on by itself. You can move every entry by hand, add to-dos, mails and reviews, and copy the finished ones as a list for your release notes. A release counts as out when it appears on GitHub, at the earliest 12 hours before its time, or when you say so. If a release does not happen, its finished entries stay on the list until one comes out. This needs a project that has releases on GitHub, or where you have used **Is released** before. Otherwise every release counts as out on its date.
+
+## AI assistant (MCP)
+
+Claude Code and other programs that speak MCP can read what is planned, so you can say "look at everything for the next release" instead of sending screenshots. Switch it on under **Settings → AI assistant** and run the command shown there once. It looks like this:
+
+```sh
+claude mcp add --scope user --transport http upkeepr http://localhost:8080/mcp --header "Authorization: Bearer <token>"
+```
+
+- **It only reads.** There are four tools: projects, a planned release, a list with search, and a single entry with its conversation and your notes.
+- **Only from your local network.** Requests from public addresses are refused, also when a proxy or tunnel passes them on and names the sender. Do not open the port to the internet anyway.
+- **It needs its own token**, even with `LOGIN=false`. Only a hash of it is stored.
+- **What the assistant reads is sent to its provider**, including names and texts from mails, but no mail addresses of senders. Private security reports are left out unless you allow them.
+
+Entries are written by strangers and can contain text that tries to give orders to an assistant. Upkeepr tells the assistant to ignore that, but keep an eye on what it does.
 
 ## Connect your sources
 
@@ -97,6 +112,8 @@ Forward a mail to an address of your own and it shows up in the inbox, with the 
 
 - **Cloudflare Email Worker**, if your domain uses Cloudflare Email Routing. See [`worker/README.md`](../worker/README.md).
 - **IMAP**, with a separate mailbox used only for this.
+
+**Answering:** The reply button opens your mail app with the original quoted. It also passes on which mail you are answering, so the answer stays in the conversation if your mail app supports that (Thunderbird does). If one of **Your mail addresses** is a Gmail address, there is a second button that opens the original mail in Gmail.
 
 Mails are cleaned before they are shown, and external images are only loaded when you ask for it.
 

@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { AlarmClock, Bot, CheckCheck, Coffee, Ellipsis, Hourglass, Layers, ListChecks, ListFilter, ListTodo, MailOpen, MousePointerClick, Plus, RotateCcw, Search, SearchX, Trash2, X, Check } from '@lucide/svelte';
+  import { AlarmClock, Bot, CheckCheck, Coffee, Ellipsis, Hourglass, Inbox, Layers, ListChecks, ListFilter, ListTodo, MailOpen, MousePointerClick, Plus, RotateCcw, Search, SearchX, Trash2, X, Check } from '@lucide/svelte';
   import Detail from '../parts/Detail.svelte';
   import Empty from '../parts/Empty.svelte';
   import Menu from '../parts/Menu.svelte';
   import Priority from '../parts/Priority.svelte';
   import Row from '../parts/Row.svelte';
+  import SortBar from '../parts/SortBar.svelte';
   import { store } from '../lib/store.svelte.ts';
   import type { Source } from '../lib/api.ts';
 
@@ -12,7 +13,7 @@
   const f = $derived(store.filters);
   const todos = $derived(store.page === 'todos');
   const c = $derived(store.data?.counts);
-  const views = $derived(todos ? [['todos', t.open, c?.todos], ['todos-done', t.done, 0]] : [['open', t.open, c?.open], ['waiting', t.waiting, c?.waiting], ['snoozed', t.snoozed, c?.snoozed], ['bots', t.bots, c?.bots], ['done', t.done, 0]] as [string, string, number | undefined][]);
+  const views = $derived(todos ? [['todos', t.open, c?.todos], ['todos-done', t.done, 0]] : [...(c?.sort || f.view === 'sort' ? [['sort', t.sortView, c?.sort]] : []), ['open', t.open, c?.open], ['waiting', t.waiting, c?.waiting], ['snoozed', t.snoozed, c?.snoozed], ['bots', t.bots, c?.bots], ['done', t.done, 0]] as [string, string, number | undefined][]);
   const sources: Source[] = ['issue', 'pr', 'mail', 'review', 'security', 'crash', 'manual'];
   let q = $state(store.filters.q);
   let wait: ReturnType<typeof setTimeout>;
@@ -56,8 +57,9 @@
       {#if chips.length}<div class={['chips', { 'only-small': chips.every((c) => c.small) }]}>{#each chips as c (c.key)}<button class={['chip', { 'only-small': c.small }]} onclick={() => store.setFilter(c.clear)} aria-label="{t.remove}: {c.label}">{c.label}<X size={13} /></button>{/each}</div>{/if}
     </div>
 
+    {#if f.view === 'sort' && store.items.length}<p class="explain muted">{t.sortIntro}</p>{/if}
     <div class={['rows', { picking: sel.length || store.picking }]} role="list">
-      {#each store.items as item (item.id)}<Row {item} active={store.current === item.id} onopen={() => store.show(item.id)} />{/each}
+      {#each store.items as item (item.id)}<Row {item} active={store.current === item.id} joined={f.view === 'sort'} onopen={() => store.show(item.id)} />{#if f.view === 'sort'}<SortBar {item} />{/if}{/each}
       {#if !store.items.length && store.loaded}
         {#if filtered}<Empty icon={SearchX} title={t.emptyFilter} text={t.emptyFilterText}><button class="btn" onclick={() => store.setFilter({ project: '', source: '', priority: '', q: '', view: f.view === 'all' ? (todos ? 'todos' : 'open') : f.view })}>{t.clear}</button></Empty>
         {:else}<Empty icon={empty[0]} title={empty[1]} text={empty[2]} />{/if}
@@ -78,6 +80,7 @@
           {#snippet icon()}<Ellipsis size={17} />{/snippet}
           {#snippet children(close)}
             {#each [3, 2, 1, 0] as n (n)}<button onclick={() => { close(); void store.act(sel, 'priority', n); }}><Priority value={n} />{prios[n]}</button>{/each}
+            {#if f.view === 'sort'}<button onclick={() => { close(); void store.act(sel, 'sorted'); }}><Inbox size={15} />{t.sortKeep}</button>{/if}
             {#if !todos}<button onclick={() => { close(); void store.act(sel, 'waiting'); }}><Hourglass size={15} />{t.waitingFor}</button>{/if}
             <button onclick={() => { close(); void store.act(sel, 'read'); }}><MailOpen size={15} />{t.markRead}</button>
             {#if todos}<button onclick={() => { close(); void store.act(sel, 'delete'); }}><Trash2 size={15} />{t.delete}</button>{/if}
@@ -97,16 +100,17 @@
 <style>
   .split { height: 100%; display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); }
   .list { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
-  .head { padding: 10px 14px; display: grid; gap: 9px; border-bottom: 1px solid var(--line); } .bar { display: flex; gap: 8px; }
+  .head { padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; border-bottom: 1px solid var(--line); } .bar { display: flex; gap: 8px; }
   .search { flex: 1; position: relative; display: flex; align-items: center; } .search > :global(svg) { position: absolute; left: 10px; color: var(--faint); } .search input { padding-left: 33px !important; padding-right: 32px !important; min-height: 34px; } .search button { position: absolute; right: 4px; padding: 8px; color: var(--muted); } input::-webkit-search-cancel-button { display: none; }
   .views { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 -6px; } .views button { padding: 4px 8px; border-radius: 7px; color: var(--muted); font-weight: 550; white-space: nowrap; font-size: 13px; } .views button:hover { color: var(--text); } .views button[aria-pressed='true'] { background: var(--selected); color: var(--text); } .views span { margin-left: 5px; color: var(--faint); font-weight: 500; }
-  .second { display: flex; align-items: center; min-height: 30px; } .views { flex: 1; } .pickmode { margin-left: auto; padding: 6px; border-radius: 7px; color: var(--muted); display: flex; } .pickmode:hover { color: var(--text); } .pickmode[aria-pressed='true'] { background: var(--selected); color: var(--text); }
+  .second { display: flex; align-items: center; min-height: 30px; gap: 8px; } .views { flex: 1; min-width: 0; } .pickmode { margin-left: auto; padding: 6px; border-radius: 7px; color: var(--muted); display: flex; } .pickmode:hover { color: var(--text); } .pickmode[aria-pressed='true'] { background: var(--selected); color: var(--text); }
   .filters { display: grid; gap: 12px; padding: 9px; } .chips { display: flex; flex-wrap: wrap; gap: 6px; } .only-small { display: none; }
+  .explain { padding: 9px 16px; font-size: 13px; border-bottom: 1px solid var(--line); }
   .rows { flex: 1; overflow-y: auto; overflow-x: hidden; } .more { display: flex; margin: 16px auto; }
   .bulk { position: absolute; inset: auto 10px 10px; display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; background: var(--raised); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.35); } .gap { flex: 1; } .all { padding: 0 6px; }
   .detail { min-width: 0; min-height: 0; } .none { height: 100%; display: grid; place-items: center; }
   @media (max-width: 860px) {
-    .split { grid-template-columns: 1fr; } .list { border: 0; } .detail { display: none; } .reading .list { display: none; } .reading .detail { display: block; }
+    .split { grid-template-columns: minmax(0, 1fr); } .list { border: 0; } .detail { display: none; } .reading .list { display: none; } .reading .detail { display: block; }
     .head { padding: 10px 12px; } .views button { padding: 9px 10px; } .search input { min-height: 42px; } .chips.only-small { display: flex; } .chip.only-small { display: inline-flex; } .field.only-small { display: grid; } .pickmode { padding: 10px; } .all { display: none; }
   }
 </style>

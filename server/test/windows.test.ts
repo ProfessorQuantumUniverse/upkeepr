@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Context } from '../src/context.ts';
-import { currentWindow, markReleased, parseSchedule, slotFor, windows, zoned } from '../src/windows.ts';
+import { currentWindow, markReleased, parseSchedule, setSchedule, slotFor, windows, zoned } from '../src/windows.ts';
 import { context } from './helpers.ts';
 
 const at = (s: string) => Date.parse(`${s}:00Z`);
@@ -88,6 +88,34 @@ describe('entries', () => {
     expect(lists('2026-03-06T10:00')).toEqual({ now: ['fixed', 'merged'], later: ['early bird'], none: [] });
     expect(windows(ctx, at('2026-03-06T10:00'))[0]).toMatchObject({ done: 2, total: 2 });
     expect(lists('2026-03-12T10:00')).toEqual({ now: ['early bird'], later: [], none: [] });
+  });
+  it('keeps finished entries until a release really came out', () => {
+    const publish = (version: string, t: string) => ctx.db.insert('versions', { project_id: p, store: 'github', version, prerelease: 0, published_at: at(t), first_seen: 1 });
+    const closed = (t: string) => ({ upstream: 'closed', closedAt: at(t) });
+    publish('1.0', '2026-02-01T00:00');
+    add('fixed', '2026-03-03T00:00', closed('2026-03-06T00:00'));
+    // The release on the 8th never happened.
+    expect(lists('2026-03-12T10:00').now).toEqual(['fixed']);
+    expect(lists('2026-03-19T10:00').now).toEqual(['fixed']);
+    // It comes out late, after the next cutoff. The date after it stays.
+    publish('1.1', '2026-03-12T12:00');
+    add('later', '2026-03-10T00:00', closed('2026-03-13T00:00'));
+    expect(lists('2026-03-13T10:00')).toEqual({ now: ['later'], later: [], none: [] });
+    expect(short(now('2026-03-13T10:00').release)).toBe('2026-03-15T19:00');
+  });
+  it('keeps the place of moved entries when the dates change', () => {
+    const t = at('2026-03-05T10:00');
+    const a = add('a', '2026-03-05T05:00');
+    const b = add('b', '2026-03-03T00:00');
+    add('released', '2026-02-20T00:00', { upstream: 'closed', closedAt: at('2026-02-28T00:00') });
+    const w = now('2026-03-05T10:00');
+    ctx.items.act([a], 'slot', String(w.release));
+    ctx.items.act([b], 'slot', String(w.next.release));
+    const show = () => { const l = windows(ctx, t)[0]!.lists; return [l.now.map((i) => i.title), l.later.map((i) => i.title)]; };
+    for (const patch of [{ time: '18:00' }, { day: 6, anchor: '2026-03-07' }, { day: 1, anchor: '2026-03-09', every: 2 }, { time: '20:00' }]) {
+      setSchedule(ctx, p, { ...base, ...patch }, t);
+      expect(show(), JSON.stringify(patch)).toEqual([['a'], ['b']]);
+    }
   });
   it('can be moved by hand and back', () => {
     const t = Date.now();

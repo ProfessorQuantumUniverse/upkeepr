@@ -4,7 +4,7 @@
   import { store } from '../lib/store.svelte.ts';
   import Modal from './Modal.svelte';
   const t = $derived(store.t);
-  const names = $derived({ attention: t.attentionSection, due: t.dueSection, replies: t.repliesSection, top: t.topSection, projects: t.projectsSection, soon: t.soonSection, waiting: t.waitingSection });
+  const names = $derived({ attention: t.attentionSection, due: t.dueSection, replies: t.repliesSection, plan: t.planSection, top: t.topSection, projects: t.projectsSection, soon: t.soonSection, waiting: t.waitingSection });
   const on = $derived(store.today?.blocks ?? []);
   // What is switched off keeps its place while the window is open.
   let order = $state<Block[]>([...(store.today?.blocks ?? []), ...BLOCKS.filter((b) => !store.today?.blocks.includes(b))]);

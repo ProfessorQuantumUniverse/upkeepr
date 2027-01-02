@@ -13,13 +13,14 @@ import { releaseOverview } from './releases.ts';
 import { backupForDownload, type Scheduler, SOURCES, type SourceName } from './scheduler.ts';
 import { BLOCKS, isModule } from './settings.ts';
 import { call } from './sources/cloudflare.ts';
+import { newMcpToken } from './mcp.ts';
 import { resetThrottle, testGitHub } from './sources/github.ts';
 import { request, SourceError } from './sources/http.ts';
 import { testImap } from './sources/imap.ts';
 import { Play } from './sources/play.ts';
 import { stats } from './stats.ts';
 import { today } from './today.ts';
-import { bucketOf, markReleased, parseSchedule, slotFor, windowOf, windows } from './windows.ts';
+import { bucketOf, markReleased, setSchedule, slotFor, windowOf, windows } from './windows.ts';
 import { escapeHtml, renderMarkdown } from './text.ts';
 
 const COOKIE = 'session';
@@ -159,6 +160,7 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
   api.get('/state', (c) => c.json({
     revision: items.revision, counts: items.counts(), projects: publicProjects(), modules: modules(), githubLogin: settings.getKv('github.login') ?? null,
     templates: db.all('SELECT id, title, body FROM templates ORDER BY sort, id'), dashboards: settings.get('dashboards').list, publicUrl: config.publicUrl,
+    gmail: settings.get('general').myAddresses.find((a) => /@(gmail|googlemail)\.com$/i.test(a)) ?? null,
   }));
   const zone = (c: C) => c.req.query('tz') || settings.get('general').timezone || undefined;
   api.get('/today', (c) => c.json(today(ctx, zone(c))));
@@ -185,8 +187,14 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
     const files = db.all<any>('SELECT id, message_id, name, mime, size, data IS NOT NULL stored FROM attachments WHERE item_id = ?', id);
     const thread = db.all<any>('SELECT id, kind, author, mine, bot, body, html, url, created_at FROM messages WHERE item_id = ? ORDER BY created_at, id', id);
     const md = markdown(i);
+    const brief = items.brief(i);
+    // Mails from before this was remembered. What was forwarded does not name its original there.
+    if (i.source === 'mail' && brief.meta.messageId === undefined && !brief.meta.forwarded) {
+      const last = db.get<{ ext_id: string }>("SELECT ext_id FROM messages WHERE item_id = ? AND kind = 'mail' AND mine = 0 ORDER BY created_at DESC LIMIT 1", id)?.ext_id ?? i.ext_id;
+      if (last?.startsWith('<')) brief.meta.messageId = last;
+    }
     return {
-      ...items.brief(i), notes: i.notes, body: i.body, rendered: md ? renderMarkdown(i.body) : i.source === 'crash' && i.body ? `<pre>${escapeHtml(i.body)}</pre>` : null, html: i.html,
+      ...brief, notes: i.notes, body: i.body, rendered: md ? renderMarkdown(i.body) : i.source === 'crash' && i.body ? `<pre>${escapeHtml(i.body)}</pre>` : null, html: i.html,
       attachments: files.filter((f) => !f.message_id),
       messages: thread.map((m) => ({ ...m, rendered: md ? renderMarkdown(m.body) : null, attachments: files.filter((f) => f.message_id === m.id) })),
     };
@@ -277,13 +285,15 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
       if (b.release_repo !== null && !db.get('SELECT 1 FROM repos WHERE id = ? AND project_id = ?', Number(b.release_repo), id)) throw new UserError('Unknown project');
       patch.release_repo = b.release_repo === null ? null : Number(b.release_repo);
     }
-    if ('release_window' in b) patch.release_window = b.release_window === null ? null : JSON.stringify(parseSchedule(b.release_window, p.release_window ? JSON.parse(p.release_window) : null));
     if ('hidden' in b) {
       patch.hidden = +!!b.hidden;
       // Showing a project again imports it like new, without a wave of notifications.
       if (p.hidden && !b.hidden) db.run('UPDATE repos SET cursor = NULL WHERE project_id = ?', id);
     }
-    db.update('projects', id, patch);
+    db.tx(() => {
+      db.update('projects', id, patch);
+      if ('release_window' in b) setSchedule(ctx, id, b.release_window);
+    });
     items.touch();
     if ('hidden' in b || 'fdroid_id' in b || 'play_id' in b) scheduler.kick('hidden' in b ? ['github', 'fdroid', 'play'] : ['fdroid', 'play']);
     return c.json({ ok: true });
@@ -347,6 +357,13 @@ export function createApi(ctx: Context, auth: Auth, scheduler: Scheduler) {
       scheduler.kick([m as SourceName]);
     }
     return c.json(settings.public()[m]);
+  });
+
+  /** Shown only this once. An older token stops working. */
+  api.post('/settings/mcp/token', (c) => {
+    if (config.demo) throw new UserError('demo');
+    settings.set('mcp', { enabled: true });
+    return c.json({ token: newMcpToken(ctx) });
   });
 
   /** Tests the values in the form, before they are saved. */

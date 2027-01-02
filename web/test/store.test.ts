@@ -22,7 +22,7 @@ beforeEach(() => {
   store.filters.view = 'open';
 });
 
-it.each([['done'], ['waiting'], ['snooze', Date.now() + 1e6], ['priority', 3], ['project', null], ['read'], ['unread'], ['mute'], ['delete'], ['unbundle'], ['reopen'], ['bundle', 1]])('"%s" reaches the server and offers undo', async (action, value?: unknown) => {
+it.each([['done'], ['waiting'], ['snooze', Date.now() + 1e6], ['priority', 3], ['project', null], ['read'], ['unread'], ['mute'], ['delete'], ['unbundle'], ['reopen'], ['bundle', 1], ['sorted']])('"%s" reaches the server and offers undo', async (action, value?: unknown) => {
   await store.act([1], action, value);
   expect(sent).toEqual([['/api/actions', { ids: [1], action, ...(value === undefined ? {} : { value }) }]]);
   expect(store.toasts.at(-1)).toMatchObject({ undo: 'u1' });
@@ -38,4 +38,13 @@ it('undo pressed right away waits for the action', async () => {
   void store.act([1], 'done');
   await store.undo();
   expect(sent.map(([u]) => u)).toEqual(['/api/actions', '/api/undo/u1']);
+});
+
+it('keeps an entry in "To sort" until project and priority are there', () => {
+  store.filters.view = 'sort';
+  store.items = [{ ...item(1), project_id: null, repo_id: null }, { ...item(2), project_id: 1, repo_id: null }];
+  void store.act([1, 2], 'priority', 2);
+  expect(store.items.map((i) => i.id)).toEqual([1]);
+  void store.act([1], 'project', 1);
+  expect(store.items).toEqual([]);
 });

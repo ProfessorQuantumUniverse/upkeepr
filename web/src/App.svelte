@@ -64,7 +64,7 @@
     if (k === 'o' && one?.url) return done(), void window.open(one.url, '_blank', 'noreferrer');
     if (k === 'x' && store.current !== null) return done(), void (store.selected = store.selected.includes(store.current) ? store.selected.filter((i) => i !== store.current) : [...store.selected, store.current]);
     const p = { 1: 3, 2: 2, 3: 1, 0: 0 }[k];
-    if (p !== undefined) return done(), void store.act(ids, 'priority', p);
+    if (p !== undefined) return done(), void (p === 0 && store.filters.view === 'sort' ? store.act(ids, 'sorted') : store.act(ids, 'priority', p));
   }
   /** On Today the keys work on the row that has the focus. */
   function today(k: string, done: () => void) {

@@ -6,7 +6,9 @@ const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
 /** Fixed release dates of one project. Weekdays count from Sunday = 0, `anchor` is the day of any one release. */
-export interface Schedule { day: number; time: string; cutoffDay: number; cutoffTime: string; every: number; anchor: string; tz: string; since: number }
+export interface Schedule { day: number; time: string; cutoffDay: number; cutoffTime: string; every: number; anchor: string; tz: string; since: number; prior?: Past }
+/** The last release that really came out. What was finished before it is no longer listed. */
+interface Past { cutoff: number; release: number; done: number }
 export type Bucket = 'now' | 'later' | 'none';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
@@ -45,7 +47,7 @@ function cutoffAt(s: Schedule, n: number) {
 interface Mark { release: number; at: number }
 const key = (project: number) => `window.done.${project}`;
 
-export interface Window { cutoff: number; release: number; next: { cutoff: number; release: number }; previous: { cutoff: number; release: number; done: number }; state: 'open' | 'closed' | 'due' }
+export interface Window { cutoff: number; release: number; next: { cutoff: number; release: number }; previous: Past; state: 'open' | 'closed' | 'due' }
 
 /** Which release is being worked on right now. */
 export function currentWindow(ctx: Context, p: Project, now = Date.now()): Window | null {
@@ -53,19 +55,24 @@ export function currentWindow(ctx: Context, p: Project, now = Date.now()): Windo
   const s = JSON.parse(p.release_window) as Schedule;
   const mark = JSON.parse(ctx.settings.getKv(key(p.id)) ?? 'null') as Mark | null;
   const published = ctx.db.all<{ t: number }>("SELECT published_at t FROM versions WHERE project_id = ? AND store = 'github' AND prerelease = 0 AND published_at >= ? AND (? IS NULL OR repo_id = ?) ORDER BY t", p.id, s.since - 7 * DAY, p.release_repo, p.release_repo).map((v) => v.t);
-  // A release counts a little before its time too. Anything earlier is probably a hotfix.
-  const doneAt = (n: number) => (mark?.release === releaseAt(s, n) ? mark.at : (published.find((t) => t >= Math.max(s.since, releaseAt(s, n) - 12 * HOUR) && t < cutoffAt(s, n + 1)) ?? null));
+  // A release counts a little before its time too. Anything earlier is probably a hotfix, or the one before it running late.
+  const early = (n: number) => releaseAt(s, n) - 12 * HOUR;
+  const doneAt = (n: number) => (mark?.release === releaseAt(s, n) ? mark.at : (published.find((t) => t >= Math.max(s.since, early(n)) && t < early(n + 1)) ?? null));
 
   let n = Math.floor((Date.parse(dayOf(now, s.tz)) - Date.parse(s.anchor)) / (7 * DAY * s.every));
   while (releaseAt(s, n) <= now) n++;
   if (doneAt(n) !== null) n++;
   // Running late is normal. The old release stays until it is out, at most until the next cutoff.
   else if (releaseAt(s, n - 1) > s.since && doneAt(n - 1) === null && now < cutoffAt(s, n)) n--;
+  // Where releases can be noticed, one that never came out is skipped: what was finished for it is still unreleased.
+  const noticed = !!mark || !!ctx.db.get("SELECT 1 FROM versions WHERE project_id = ? AND store = 'github' AND prerelease = 0 AND (? IS NULL OR repo_id = ?)", p.id, p.release_repo, p.release_repo);
+  let k = n - 1;
+  if (noticed) while (releaseAt(s, k) > s.since && doneAt(k) === null) k--;
+  const previous = doneAt(k) === null && releaseAt(s, k) <= s.since && s.prior ? s.prior : { cutoff: cutoffAt(s, k), release: releaseAt(s, k), done: doneAt(k) ?? releaseAt(s, k) };
   const release = releaseAt(s, n);
   const cutoff = cutoffAt(s, n);
   return {
-    cutoff, release, state: now >= release ? 'due' : now >= cutoff ? 'closed' : 'open', next: { cutoff: cutoffAt(s, n + 1), release: releaseAt(s, n + 1) },
-    previous: { cutoff: cutoffAt(s, n - 1), release: releaseAt(s, n - 1), done: doneAt(n - 1) ?? releaseAt(s, n - 1) },
+    cutoff, release, state: now >= release ? 'due' : now >= cutoff ? 'closed' : 'open', next: { cutoff: cutoffAt(s, n + 1), release: releaseAt(s, n + 1) }, previous,
   };
 }
 
@@ -119,6 +126,26 @@ export function slotFor(ctx: Context, ids: number[], value: unknown) {
   if (value === 'none') return 'none';
   if (value !== 'now' && value !== 'later') throw new UserError('Invalid request');
   return String(value === 'now' ? w.release : w.next.release);
+}
+
+/** Saves new dates. Entries that were moved by hand keep their place, although every release now has another time. */
+export function setSchedule(ctx: Context, projectId: number, value: unknown, now = Date.now()) {
+  const project = () => ctx.projects.all().find((x) => x.id === projectId)!;
+  const p = project();
+  if (value === null) return void ctx.db.update('projects', projectId, { release_window: null });
+  const old = p.release_window ? (JSON.parse(p.release_window) as Schedule) : null;
+  const next = parseSchedule(value, old, now);
+  if (old && next.since === old.since) return;
+  const before = currentWindow(ctx, p, now);
+  ctx.db.tx(() => {
+    ctx.db.update('projects', projectId, { release_window: JSON.stringify(before ? { ...next, prior: before.previous } : next) });
+    if (!before) return;
+    const after = currentWindow(ctx, project(), now)!;
+    for (const i of ctx.db.all<{ id: number; slot: string }>("SELECT id, slot FROM items WHERE project_id = ? AND slot IS NOT NULL AND slot != 'none'", projectId)) {
+      const pin = Number(i.slot);
+      if (pin > before.previous.release) ctx.db.update('items', i.id, { slot: String(pin <= before.release ? after.release : after.next.release) });
+    }
+  });
 }
 
 /** For projects without GitHub releases, or when it came out at another time. */

@@ -8,6 +8,7 @@ import { config } from './config.ts';
 import type { Context } from './context.ts';
 import { Db } from './db.ts';
 import { Items } from './items.ts';
+import { createMcp } from './mcp.ts';
 import { Notifier } from './notify.ts';
 import { Projects } from './projects.ts';
 import { Scheduler } from './scheduler.ts';
@@ -39,6 +40,8 @@ export function createApp(ctx: Context) {
   });
   app.use(compress());
   app.route('/api', createApi(ctx, auth, scheduler));
+  app.route('/mcp', createMcp(ctx));
+  app.get('/.well-known/*', (c) => c.text('Not found', 404));
   app.get('*', (c) => {
     let path: string;
     try {

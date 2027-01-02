@@ -1,6 +1,7 @@
 <script lang="ts">
   import { AlarmClock, ArrowLeft, Bot, Check, Ellipsis, ExternalLink, Hourglass, Layers, Mail, MailOpen, MessageSquareText, Package, RotateCcw, Trash2, Unlink } from '@lucide/svelte';
   import type { Detail } from '../lib/api.ts';
+  import { gmailLink, replyLink } from '../lib/mail.ts';
   import { store, storeNames } from '../lib/store.svelte.ts';
   import Content from './Content.svelte';
   import Menu from './Menu.svelte';
@@ -31,7 +32,8 @@
     d.meta.appVersion && `${t.version} ${d.meta.appVersion}`, d.meta.android && `Android SDK ${d.meta.android}`, d.meta.device, d.meta.language,
     d.meta.files && t.files(d.meta.files), d.meta.users && t.crashUsers(d.meta.users), d.meta.reports && t.crashReports(d.meta.reports), d.meta.lastCode && t.crashCodes(d.meta.firstCode, d.meta.lastCode),
   ].filter(Boolean) as string[]);
-  const reply = $derived(d.source === 'mail' && d.meta.address ? `mailto:${encodeURIComponent(d.meta.address)}?subject=${encodeURIComponent(/^re:/i.test(d.title) ? d.title : `Re: ${d.title}`)}` : null);
+  const reply = $derived(d.source === 'mail' ? replyLink(d, (name, at) => t.wrote(name, store.date(at, true))) : null);
+  const gmail = $derived(reply && store.data?.gmail ? gmailLink(d, store.data.gmail) : null);
 </script>
 
 <article>
@@ -150,7 +152,7 @@
       {/if}
     {/each}
 
-    {#if reply}<a class="btn reply" href={reply}><Mail size={16} />{t.replyMail}</a>{/if}
+    {#if reply}<div class="reply">{#if gmail}<a class="btn" href={gmail} target="_blank" rel="noreferrer"><ExternalLink size={15} />{t.replyGmail}</a>{/if}<a class="btn" href={reply}><Mail size={16} />{t.replyMail}</a></div>{/if}
 
     <label class="notes field"><span>{t.notes} <small class="faint">{t.notesHint}</small></span><textarea rows="3" bind:value={notes} oninput={typing} onblur={saveNotes}></textarea></label>
   </div>
@@ -172,7 +174,7 @@
   .who-line { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; } .who-line b { font-weight: 600; } time { font-size: 12.5px; } .event { font-size: 13px; padding-top: 12px; border-top: 1px solid var(--line); } .event b { font-weight: 600; color: var(--text); }
   .comment { background: var(--surface); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--muted); }
   .bundle { list-style: none; margin: 8px 0 0; padding: 4px; border: 1px solid var(--line); border-radius: 10px; } .bundle li { display: flex; } .bundle a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; text-decoration: none; } .bundle a:hover { background: var(--hover); } .who { margin-left: auto; max-width: 35%; flex-shrink: 0; }
-  .parent { display: flex; align-items: center; gap: 7px; min-width: 0; } .reply { justify-self: start; } .notes { border-top: 1px solid var(--line); padding-top: 16px; } .notes small { font-weight: 400; }
+  .parent { display: flex; align-items: center; gap: 7px; min-width: 0; } .reply { display: flex; flex-wrap: wrap; gap: 8px; } .notes { border-top: 1px solid var(--line); padding-top: 16px; } .notes small { font-weight: 400; }
   form { display: grid; gap: 12px; } .two { display: flex; gap: 10px; } .two .field { flex: 1; min-width: 0; } .danger { color: var(--danger); } .note { padding: 8px 10px; }
   @media (max-width: 1180px) { .actions > .btn:not(.primary) > span { display: none; } }
   @media (max-width: 860px) {

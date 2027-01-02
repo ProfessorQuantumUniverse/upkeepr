@@ -3,6 +3,7 @@
   import type { Block, Item, ListName } from '../lib/api.ts';
   import { store, storeNames } from '../lib/store.svelte.ts';
   import Empty from '../parts/Empty.svelte';
+  import PlanCard from '../parts/PlanCard.svelte';
   import ProjectName from '../parts/ProjectName.svelte';
   import Row from '../parts/Row.svelte';
   import WhyText from '../parts/WhyText.svelte';
@@ -12,13 +13,14 @@
   const hour = $derived(new Date(store.now).getHours());
   const gh = $derived(store.data?.modules.github);
   const fresh = $derived(!gh?.on && !store.projects.length);
-  const names = $derived({ attention: t.attentionSection, due: t.dueSection, replies: t.repliesSection, top: t.topSection, projects: t.projectsSection, soon: t.soonSection, waiting: t.waitingSection });
+  const names = $derived({ attention: t.attentionSection, due: t.dueSection, replies: t.repliesSection, plan: t.planSection, top: t.topSection, projects: t.projectsSection, soon: t.soonSection, waiting: t.waitingSection });
   const SIDE: Block[] = ['projects', 'soon', 'waiting'];
 
-  const list = (b: Block) => (b === 'projects' ? [] : (d?.lists[b as ListName] ?? []));
+  const list = (b: Block) => (b === 'projects' || b === 'plan' ? [] : (d?.lists[b as ListName] ?? []));
   const size = (b: Block) => {
     if (!d || !c) return 0;
     if (b === 'projects') return d.projects.length;
+    if (b === 'plan') return d.plan.length;
     if (b === 'attention') return list(b).length + d.stores.length + store.broken.length;
     // "Most important" shows only the beginning of the inbox, so the number says how many there are.
     return b === 'top' ? Math.max(list(b).length, c.open - d.lists.replies.length - d.lists.attention.length) : list(b).length;
@@ -43,7 +45,7 @@
   {:else if d && c && !c.open && quiet}<Empty icon={Coffee} title={t.todayClear} text={t.todayClearText} />{/if}
   {#if !fresh}<div class="columns">{#each columns as column, n (n)}<div class="column">
     {#each column as b (b)}
-      <section style:order={blocks.indexOf(b)}><h2>{names[b]} {#if b !== 'projects'}<span class="faint num">{size(b)}</span>{/if}</h2>
+      <section style:order={blocks.indexOf(b)}><h2>{names[b]} {#if b !== 'projects' && b !== 'plan'}<span class="faint num">{size(b)}</span>{/if}</h2>
         {#if b === 'projects'}
           <div class="card">{#each d!.projects as p (p.project)}<button class="project" onclick={() => show(p.project)}>
             <span class="name"><ProjectName id={p.project} /></span>
@@ -56,6 +58,7 @@
               {#if p.stars}<span class="stars num" title={t.starsWeek}><Star size={12} aria-hidden="true" />{store.num(p.stars.now)}{#if p.stars.gained}<b>{p.stars.gained > 0 ? '+' : '−'}{store.num(Math.abs(p.stars.gained))}</b>{/if}</span>{/if}
             </span>
           </button>{/each}</div>
+        {:else if b === 'plan'}{#each d!.plan as w (w.project)}<PlanCard {w} />{/each}
         {:else}
           <div class="card list" role="list">
             {#if b === 'attention'}

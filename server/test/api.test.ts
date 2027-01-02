@@ -83,7 +83,7 @@ it('serves only files of the web interface', async () => {
 
 it('shows on Today only the chosen blocks, in the chosen order', async () => {
   await setup();
-  expect((await call('GET', '/today')).body.blocks).toHaveLength(7);
+  expect((await call('GET', '/today')).body.blocks).toHaveLength(8);
   const r = await call('PUT', '/settings/today', { blocks: ['top', 'nonsense', 'due', 'top'] });
   expect(r.body.blocks).toEqual(['top', 'due']);
   expect((await call('GET', '/today')).body).toMatchObject({ blocks: ['top', 'due'], stores: [], projects: [], lists: { attention: [] } });

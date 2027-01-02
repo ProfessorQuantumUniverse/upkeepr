@@ -7,7 +7,7 @@
   import SourceIcon from './SourceIcon.svelte';
   import Stars from './Stars.svelte';
 
-  let { item, active = false, selectable = true, answered = false, onopen }: { item: Item; active?: boolean; selectable?: boolean; answered?: boolean; onopen: () => void } = $props();
+  let { item, active = false, selectable = true, answered = false, joined = false, onopen }: { item: Item; active?: boolean; selectable?: boolean; answered?: boolean; joined?: boolean; onopen: () => void } = $props();
   const t = $derived(store.t);
   const checked = $derived(store.selected.includes(item.id));
   let el: HTMLElement;
@@ -43,7 +43,7 @@
   const click = (e: MouseEvent) => { if (moved) { moved = false; return; } if (selectable && (store.picking || e.ctrlKey || e.metaKey || (picking && (e as PointerEvent).pointerType === 'touch'))) toggle(); else onopen(); };
 </script>
 
-<div class={['slot', { ready: Math.abs(dx) >= LIMIT }]}>
+<div class={['slot', { joined, ready: Math.abs(dx) >= LIMIT }]}>
   {#if dx > 0}<span class="hint left"><Check size={20} />{item.status === 'done' ? t.reopen : t.markDone}</span>{:else if dx < 0}<span class="hint right">{t.snooze}<AlarmClock size={20} /></span>{/if}
   <div class={['row', { active, checked, selectable, unread: item.unread, sliding }]} bind:this={el} style:transform={dx ? `translateX(${dx}px)` : undefined}
     onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} role="listitem">
@@ -82,6 +82,7 @@
 
 <style>
   .slot { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .slot.joined { border-bottom: 0; }
   .slot.ready { background: var(--raised); }
   .hint { position: absolute; inset: 0 20px; display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); } .ready .hint { color: var(--text); } .right { justify-content: flex-end; }
   .row { position: relative; display: flex; background: var(--bg); touch-action: pan-y; transition: transform 0.18s; }

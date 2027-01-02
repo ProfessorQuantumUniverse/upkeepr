@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowLeft, Bell, Bookmark, ChartLine, ChevronRight, Database, ExternalLink, FolderGit2, GitBranch, LogOut, Mail, MessageSquareText, Package, Plus, RefreshCw, SlidersHorizontal, Smartphone, Trash2 } from '@lucide/svelte';
+  import { ArrowLeft, Bell, Bookmark, Bot, ChartLine, ChevronRight, Copy, Database, ExternalLink, FolderGit2, GitBranch, LogOut, Mail, MessageSquareText, Package, Plus, RefreshCw, SlidersHorizontal, Smartphone, Trash2 } from '@lucide/svelte';
   import { api, get } from '../lib/api.ts';
   import { brand } from '../lib/i18n.ts';
   import { store } from '../lib/store.svelte.ts';
@@ -20,7 +20,7 @@
   const groups = $derived([
     ['', [['general', SlidersHorizontal, t.general, ''], ['projects', FolderGit2, t.projects, ''], ['account', Database, t.account, '']]],
     [t.sources, [['github', GitBranch, 'GitHub', mod('github')], ['fdroid', Package, 'F-Droid', mod('fdroid')], ['play', Smartphone, 'Google Play', mod('play')], ['mail', Mail, t.mailTitle, both('cloudflare', 'imap')]]],
-    [t.extras, [['ntfy', Bell, t.notifications, mod('ntfy')], ['templates', MessageSquareText, t.templates, ''], ['dashboards', ChartLine, t.dashboards, '']]],
+    [t.extras, [['ntfy', Bell, t.notifications, mod('ntfy')], ['templates', MessageSquareText, t.templates, ''], ['dashboards', ChartLine, t.dashboards, ''], ['mcp', Bot, t.mcpTitle, '']]],
   ] as [string, [string, typeof Bell, string, string][]][]);
   const sections = $derived(groups.flatMap(([, l]) => l));
   let mailKind = $state<'cloudflare' | 'imap' | ''>('');
@@ -38,6 +38,9 @@
   const saveList = async (path: string, list: unknown) => { try { await api('PUT', path, { list }); store.toast(t.saved); await store.loadState(); } catch (e) { store.fail(e); } };
   const addProject = async (e: Event) => { e.preventDefault(); try { await api('POST', '/projects', { name: newProject }); newProject = ''; await store.loadState(); } catch (e) { store.fail(e); } };
   const password = async (e: Event) => { e.preventDefault(); try { await api('POST', '/password', $state.snapshot(pw)); pw = { old: '', next: '' }; store.toast(t.passwordChanged); } catch (e) { store.fail(e); } };
+  let mcpToken = $state('');
+  const mcpCommand = $derived(`claude mcp add --scope user --transport http ${brand.name.toLowerCase()} ${location.origin}/mcp --header "Authorization: Bearer ${mcpToken}"`);
+  const newToken = async () => { try { mcpToken = (await api('POST', '/settings/mcp/token')).token; s.mcp = { ...s.mcp, enabled: true, hasToken: true }; } catch (e) { store.fail(e); } };
   const logout = async () => { await api('POST', '/logout').catch(() => {}); location.reload(); };
 
   const tokenUrl = $derived(`https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: brand.name, description: 'Read-only access for my dashboard', expires_in: '365', issues: 'read', pull_requests: 'read', contents: 'read', ...(s?.github.traffic ? { administration: 'read' } : {}), ...(s?.github.security ? { repository_advisories: 'read' } : {}) })}`);
@@ -159,6 +162,15 @@
         {#each s.dashboards.list as x, n (n)}<div class="card entry two"><label class="field"><span>{t.title}</span><input bind:value={x.title} maxlength="100" /></label><label class="field wide"><span>{t.address}</span><input type="url" bind:value={x.url} placeholder="https://" required /></label><button type="button" class="btn plain icon low" onclick={() => (s.dashboards.list = s.dashboards.list.filter((_: unknown, i: number) => i !== n))} aria-label="{t.remove}: {x.title}"><Trash2 size={16} /></button></div>{/each}
         <div class="two"><button class="btn primary">{t.save}</button><button type="button" class="btn" onclick={() => (s.dashboards.list = [...s.dashboards.list, { title: '', url: '' }])}><Plus size={16} />{t.addDashboard}</button></div>
       </form>
+    {:else if section === 'mcp'}
+      <p class="muted">{t.mcpIntro}</p>
+      {#if s.mcp.hasToken}<ModuleForm module="mcp" bind:value={s.mcp} testable={false}>
+        {@render enabled(s.mcp)}
+        <label class="check"><input type="checkbox" bind:checked={s.mcp.security} /><span>{t.mcpSecurity}<br /><small class="muted">{t.mcpSecurityHint}</small></span></label>
+      </ModuleForm><hr />{/if}
+      <h2>{t.mcpConnect}</h2>
+      {#if mcpToken}<p class="muted">{t.mcpCommand}</p><pre class="card command mono">{mcpCommand}</pre><div><button class="btn primary" onclick={() => store.copy(mcpCommand)}><Copy size={15} />{t.copy}</button></div><p class="muted">{t.mcpOther} <span class="mono">{location.origin}/mcp</span></p>
+      {:else}<p class="muted">{s.mcp.hasToken ? t.mcpNewHint : t.mcpFirst}</p><div><button class={['btn', { primary: !s.mcp.hasToken }]} onclick={newToken}>{s.mcp.hasToken ? t.mcpNew : t.mcpOn}</button></div>{/if}
     {:else if section === 'account'}
       <h2>{t.data}</h2><p class="muted">{t.backupHint}</p>
       <div class="two wrapflex"><a class="btn" href="/api/backup.sqlite" download>{t.downloadBackup}</a><a class="btn" href="/api/export.json" download>{t.exportJson}</a></div>
@@ -178,6 +190,7 @@
   .short { max-width: 260px; } .two { display: flex; gap: 10px; } .two > .field, .two > input { flex: 1; min-width: 0; } .two > .wide { flex: 2; } .two > .port { flex: 0 0 100px; } .wrapflex { flex-wrap: wrap; } .low { align-self: end; } .inline { display: flex; gap: 8px; } .plist { list-style: none; margin: 0; padding: 0; } .entry { padding: 12px; } .entry:not(.two) { display: grid; gap: 10px; } .about { display: flex; gap: 8px; align-items: center; }
   .top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; } .sync { display: none; } .spin :global(svg) { animation: turn 1s linear infinite; } @keyframes turn { to { transform: rotate(1turn); } } nav h2 { font-size: 12.5px; font-weight: 550; color: var(--faint); padding: 18px 10px 5px; }
   .lamp { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--faint); flex: none; } .lamp.on { background: var(--ok); border-color: var(--ok); } .lamp.bad { background: var(--danger); border-color: var(--danger); } .choice { display: flex; flex-wrap: wrap; gap: 8px; } .choice .btn:not([aria-pressed='true']) { background: none; color: var(--muted); }
+  .command { margin: 0; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .guidebox summary { padding: 12px 18px; font-weight: 600; cursor: pointer; } .guidebox .guide { padding-top: 4px; }
   .guide { padding: 16px 18px; display: grid; gap: 8px; justify-items: start; } .guide h2:not(:first-child) { margin-top: 12px; } dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 6px; } dt { font-weight: 600; } dd { margin: 0; color: var(--muted); } ol { margin: 0; padding-left: 20px; display: grid; gap: 7px; } .warn { color: var(--warn); }
   fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; } legend { font-weight: 550; padding: 0 0 10px; }

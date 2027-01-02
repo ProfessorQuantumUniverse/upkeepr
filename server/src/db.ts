@@ -80,6 +80,10 @@ const migrations = [
   -- In which release: empty = by date, 'none' = not planned, otherwise the time of the release.
   ALTER TABLE items ADD COLUMN slot TEXT;
   `,
+  `
+  -- 1: stays without a priority or project on purpose, so it is not asked for again.
+  ALTER TABLE items ADD COLUMN sorted INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 type Row = Record<string, any>;

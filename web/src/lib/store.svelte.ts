@@ -9,6 +9,8 @@ const read = (k: string) => { try { return localStorage.getItem(k); } catch { re
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
 interface Toast { id: number; text: string; undo?: string; error?: boolean }
+/** Still lacks a project or a priority, and nobody said that this is fine. */
+export const unsorted = (i: Item) => !i.sorted && (!i.priority || !i.project_id);
 export const storeNames: Record<StoreName, string> = { github: 'GitHub', fdroid: 'F-Droid', play: 'Google Play' };
 type Modal = null | { kind: 'snooze'; ids: number[] } | { kind: 'new'; source: 'todo' | 'manual' } | { kind: 'help' } | { kind: 'customize' };
 
@@ -64,6 +66,9 @@ class Store {
     }
   }
   async enter() {
+    await this.loadState();
+    // Only now it is known whether there is something to sort.
+    if (this.page === 'inbox') this.filters.view = this.startView();
     await this.refresh();
     if (this.poll) return;
     this.poll = setInterval(() => void this.check(), 20_000);
@@ -93,7 +98,7 @@ class Store {
     if (changed) {
       this.clearSelection();
       if (next === 'inbox' || next === 'todos') {
-        this.filters = { ...this.filters, view: next === 'todos' ? 'todos' : 'open', source: '', priority: '', q: '', sort: 'smart' };
+        this.filters = { ...this.filters, view: next === 'todos' ? 'todos' : this.startView(), source: '', priority: '', q: '', sort: 'smart' };
         this.items = [];
         this.loaded = false;
         if (this.data) void this.loadList();
@@ -102,6 +107,10 @@ class Store {
     }
     if (this.current === null) this.detail = null;
     else if (this.detail?.id !== this.current && this.data) void this.loadDetail(this.current);
+  }
+  /** New entries are sorted first. A link to one entry leads to the normal list. */
+  private startView() {
+    return this.data?.counts.sort && this.current === null ? 'sort' : 'open';
   }
   go(page: Page, sub: string | number = '') {
     location.hash = sub === '' ? `/${page}` : `/${page}/${sub}`;
@@ -164,6 +173,8 @@ class Store {
       this.items = r.items;
       this.total = r.total;
       this.loaded = true;
+      // Everything is sorted: on to the normal list.
+      if (f.view === 'sort' && !r.total && !f.project && !f.source && !f.priority) return this.setFilter({ view: 'open' });
       this.selected = this.selected.filter((id) => r.items.some((i) => i.id === id));
     } catch (e) {
       if (run === this.listRun) this.fail(e);
@@ -202,8 +213,11 @@ class Store {
     const leaves = { done: 'done', snooze: 'snoozed', waiting: 'waiting', reopen: 'open' }[action];
     const v = this.filters.view;
     const gone = action === 'delete' || action === 'mute' || (leaves && v !== 'all' && !this.filters.q && !(v === 'todos' ? leaves !== 'done' : v === 'todos-done' ? leaves === 'done' : v === 'bots' ? leaves === 'open' : v === leaves));
-    if (gone || (action === 'bundle')) {
-      const away = action === 'bundle' ? ids.filter((i) => i !== value) : ids;
+    const settled = v === 'sort' && ['sorted', 'priority', 'project'].includes(action)
+      ? this.items.filter((i) => ids.includes(i.id) && !unsorted({ ...i, ...(action === 'sorted' ? { sorted: 1 } : action === 'priority' ? { priority: Number(value) } : i.repo_id ? {} : { project_id: value as number | null }) })).map((i) => i.id)
+      : [];
+    if (gone || action === 'bundle' || settled.length) {
+      const away = action === 'bundle' ? ids.filter((i) => i !== value) : gone ? ids : settled;
       if (this.current !== null && away.includes(this.current)) {
         const at = this.items.findIndex((i) => i.id === this.current);
         const next = this.items.slice(at + 1).find((i) => !away.includes(i.id)) ?? this.items.slice(0, Math.max(0, at)).findLast((i) => !away.includes(i.id));
@@ -221,14 +235,15 @@ class Store {
     }
     if (leaves) this.patchLocal(ids, { status: leaves as Item['status'], unread: 0, ...(action === 'reopen' ? {} : { reply: 0, returned: 0 }) });
     if (action === 'priority') this.patchLocal(ids, { priority: Number(value) });
-    if (action === 'project') this.patchLocal(ids, { project_id: value as number | null });
+    if (action === 'sorted') this.patchLocal(ids, { sorted: 1, unread: 0 });
+    if (action === 'project') this.patchLocal(ids.filter((id) => !this.items.find((i) => i.id === id)?.repo_id), { project_id: value as number | null });
     if (action === 'read') this.patchLocal(ids, { unread: 0, reply: 0, returned: 0 });
     if (action === 'unread') this.patchLocal(ids, { unread: 1 });
     this.clearSelection();
 
     const t = this.t;
     const say = () => ({
-      done: t.didDone, reopen: t.didReopen, waiting: t.didWaiting, priority: t.didPriority, project: t.didProject, bundle: t.didBundle, unbundle: t.didUnbundle, read: t.didRead, unread: t.didUnread, delete: t.didDelete, mute: t.didMute, slot: t.didSlot,
+      done: t.didDone, reopen: t.didReopen, waiting: t.didWaiting, priority: t.didPriority, project: t.didProject, bundle: t.didBundle, unbundle: t.didUnbundle, read: t.didRead, unread: t.didUnread, delete: t.didDelete, mute: t.didMute, slot: t.didSlot, sorted: t.didSort,
     } as Record<string, string>)[action] ?? (typeof value === 'string' ? t.didRelease(storeNames[value as StoreName]) : t.didSnooze(new Intl.DateTimeFormat(this.lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(Number(value))));
     try {
       const call = api<{ undo: string | null; count: number }>('POST', '/actions', { ids, action, value });

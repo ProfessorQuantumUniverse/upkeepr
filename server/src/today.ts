@@ -17,10 +17,14 @@ export function today(ctx: Context, zone?: string, now = Date.now()) {
   const stores = on('attention')
     ? releases.flatMap((r) => (['fdroid', 'play'] as const).filter((s) => r[s]?.attention).map((s) => ({ project: r.project, store: s, lag: r[s]!.lag, why: r[s]!.why })))
     : [];
-  return { blocks, lists, stores, projects: on('projects') ? projectRows(ctx, releases, now) : [] };
+  const planned = on('plan') || on('projects') ? windows(ctx, now) : [];
+  const plan = on('plan')
+    ? planned.toSorted((a, b) => a.release - b.release).map(({ lists, none, ...w }) => ({ ...w, items: lists.now.filter((i) => !i.finished).slice(0, 5) }))
+    : [];
+  return { blocks, lists, stores, plan, projects: on('projects') ? projectRows(ctx, releases, planned, now) : [] };
 }
 
-function projectRows(ctx: Context, releases: ReturnType<typeof releaseOverview>, now: number) {
+function projectRows(ctx: Context, releases: ReturnType<typeof releaseOverview>, plans: ReturnType<typeof windows>, now: number) {
   const open = ctx.items.counts().projects;
   const replies = new Map(ctx.db.all<{ p: number; n: number }>("SELECT project_id p, count(*) n FROM items WHERE reply = 1 AND status = 'open' GROUP BY 1").map((r) => [r.p, r.n]));
   const week = new Date(now - 7 * DAY).toISOString().slice(0, 10);
@@ -33,7 +37,7 @@ function projectRows(ctx: Context, releases: ReturnType<typeof releaseOverview>,
     const s = stars.get(r.project_id) ?? { now: 0, gained: 0 };
     stars.set(r.project_id, { now: s.now + total, gained: s.gained + total - (at(week) ?? total) });
   }
-  const planned = new Map(windows(ctx, now).map((w) => [w.project, { release: w.release, state: w.state, done: w.done, total: w.total }]));
+  const planned = new Map(plans.map((w) => [w.project, { release: w.release, state: w.state, done: w.done, total: w.total }]));
   return releases.map((r) => ({
     project: r.project, open: open[r.project] ?? 0, replies: replies.get(r.project) ?? 0, stars: stars.get(r.project) ?? null,
     version: r.github?.version ?? null, unreleased: r.unreleased?.count ?? 0, window: planned.get(r.project) ?? null, behind: (['fdroid', 'play'] as const).filter((s) => r[s]?.lag?.behind),

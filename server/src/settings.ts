@@ -2,7 +2,7 @@ import type { Db } from './db.ts';
 import { seal, unseal } from './crypto.ts';
 
 export const NOTIFY_KINDS = ['issue', 'pr', 'reply', 'mail', 'review', 'security', 'crash', 'release', 'error'] as const;
-export const BLOCKS = ['attention', 'due', 'replies', 'top', 'projects', 'soon', 'waiting'] as const;
+export const BLOCKS = ['attention', 'due', 'replies', 'plan', 'top', 'projects', 'soon', 'waiting'] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 const defaults = {
@@ -34,6 +34,8 @@ const defaults = {
   },
   /** What the page "Today" shows, in this order. */
   today: { blocks: [...BLOCKS] as string[] },
+  /** Read access for an AI assistant. Only a hash of the token is kept, in `mcp.token`. */
+  mcp: { enabled: false, security: false },
   dashboards: { list: [] as { title: string; url: string }[] },
 };
 
@@ -102,6 +104,7 @@ export class SettingsStore {
         v.hasSecret = !!v[s];
         v[s] = '';
       }
+      if (m === 'mcp') v.hasToken = !!this.getKv('mcp.token');
       out[m] = v;
     }
     return out;

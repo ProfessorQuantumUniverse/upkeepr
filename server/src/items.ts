@@ -9,7 +9,7 @@ export type Status = 'open' | 'waiting' | 'snoozed' | 'done';
 export interface ItemRow {
   id: number; source: Source; ext_id: string | null; project_id: number | null; repo_id: number | null; number: number | null;
   title: string; body: string; html: string | null; url: string | null; author: string | null; mine: number; bot: number;
-  status: Status; done_reason: string | null; done_at: number | null; snooze_until: number | null; snooze_release: string | null; slot: string | null; priority: number; due: string | null;
+  status: Status; done_reason: string | null; done_at: number | null; snooze_until: number | null; snooze_release: string | null; slot: string | null; sorted: number; priority: number; due: string | null;
   unread: number; reply: number; returned: number; upstream: string | null; notes: string; parent_id: number | null;
   meta: string; created_at: number; activity_at: number; last_by: string | null;
 }
@@ -29,13 +29,16 @@ export interface Happening {
   type: 'new' | 'reply'; item: ItemRow; message?: IncomingMessage;
 }
 
-const UNDO_FIELDS = ['status', 'done_reason', 'done_at', 'snooze_until', 'snooze_release', 'slot', 'priority', 'unread', 'reply', 'returned', 'parent_id', 'project_id', 'bot', 'due', 'title', 'body', 'url', 'notes'] as const;
+const UNDO_FIELDS = ['status', 'done_reason', 'done_at', 'snooze_until', 'snooze_release', 'slot', 'sorted', 'priority', 'unread', 'reply', 'returned', 'parent_id', 'project_id', 'bot', 'due', 'title', 'body', 'url', 'notes'] as const;
 /** A bundle shows "new reply" as long as anything in it has one. */
 const REPLY = '(i.reply = 1 OR EXISTS (SELECT 1 FROM items r WHERE r.parent_id = i.id AND r.reply = 1))';
 const PRIO_ORDER = 'CASE i.priority WHEN 3 THEN 0 WHEN 2 THEN 1 WHEN 0 THEN 2 ELSE 3 END';
 const VISIBLE = '(i.project_id IS NULL OR i.project_id NOT IN (SELECT id FROM projects WHERE hidden = 1))';
 
-export const ACTIONS = ['done', 'reopen', 'snooze', 'waiting', 'priority', 'project', 'bundle', 'unbundle', 'read', 'unread', 'delete', 'slot'] as const;
+/** New entries without a project or a priority, until someone decides. */
+const UNSORTED = "(i.bot = 0 AND i.source != 'todo' AND i.status = 'open' AND i.sorted = 0 AND (i.priority = 0 OR i.project_id IS NULL))";
+
+export const ACTIONS = ['done', 'reopen', 'snooze', 'waiting', 'priority', 'project', 'bundle', 'unbundle', 'read', 'unread', 'delete', 'slot', 'sorted'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export class UserError extends Error {}
@@ -96,7 +99,7 @@ export class Items {
           title: n.title, body: n.body, html: n.html ?? null, url: n.url ?? null, author: n.author, mine: +!!n.mine, bot: +!!n.bot,
           status: closed ? 'done' : 'open', done_reason: closed ? 'upstream' : null, done_at: closed ? (n.closedAt ?? Date.now()) : null,
           unread: quiet || n.mine || closed ? 0 : 1, upstream: n.upstream ?? null, meta, created_at: n.createdAt, activity_at: n.createdAt,
-          last_by: n.mine ? 'me' : 'them',
+          last_by: n.mine ? 'me' : 'them', sorted: +quiet,
         });
         this.reindex(id);
         this.touch();
@@ -345,6 +348,9 @@ export class Items {
           if (value !== 'none' && !/^\d{10,}$/.test(String(value))) throw new UserError('Invalid request');
           set({ slot: String(value) });
           break;
+        case 'sorted':
+          set({ sorted: 1, unread: 0 });
+          break;
         case 'read':
           set(seen);
           break;
@@ -424,7 +430,7 @@ export class Items {
       const now = Date.now();
       const id = this.db.insert('items', {
         source: n.source, title: n.title, body: n.body, project_id: n.projectId, priority: n.priority, due: n.due, url: n.url, author: n.author,
-        mine: +(n.source === 'todo'), unread: 0, created_at: now, activity_at: now,
+        mine: +(n.source === 'todo'), unread: 0, sorted: 1, created_at: now, activity_at: now,
       });
       this.reindex(id);
       this.touch();
@@ -444,12 +450,13 @@ export class Items {
 
   /* ---------- Reading ---------- */
 
-  list(q: { view: string; project?: string; source?: string; priority?: string; sort?: string; search?: string; limit?: number }) {
+  list(q: { view: string; project?: string; source?: string; priority?: string; sort?: string; search?: string; limit?: number; security?: boolean }) {
     const where: string[] = [VISIBLE];
     const args: SQLInputValue[] = [];
     const searching = !!q.search?.trim();
     if (!searching) where.push('i.parent_id IS NULL');
     switch (q.view) {
+      case 'sort': where.push(UNSORTED); break;
       case 'bots': where.push("i.bot = 1 AND i.status = 'open'"); break;
       case 'todos': where.push("i.source = 'todo' AND i.status != 'done'"); break;
       case 'todos-done': where.push("i.source = 'todo' AND i.status = 'done'"); break;
@@ -457,6 +464,7 @@ export class Items {
       case 'waiting': case 'snoozed': case 'done': where.push(`i.bot = 0 AND i.source != 'todo' AND i.status = '${q.view}'`); break;
       default: where.push("i.bot = 0 AND i.source != 'todo' AND i.status = 'open'");
     }
+    if (q.security === false) where.push("i.source != 'security'");
     if (q.project === 'none') where.push('i.project_id IS NULL');
     else if (q.project) { where.push('i.project_id = ?'); args.push(Number(q.project)); }
     if (q.source) { where.push('i.source = ?'); args.push(q.source); }
@@ -479,7 +487,7 @@ export class Items {
       done: 'i.done_at DESC',
       snooze: 'i.snooze_until IS NULL, i.snooze_until ASC',
     };
-    const auto = q.view.startsWith('todos') ? 'due' : q.view === 'snoozed' ? 'snooze' : 'smart';
+    const auto = q.view.startsWith('todos') ? 'due' : q.view === 'snoozed' ? 'snooze' : q.view === 'sort' ? 'newest' : 'smart';
     const order = q.view.endsWith('done') ? sorts.done : Object.hasOwn(sorts, q.sort ?? '') && q.sort !== 'smart' ? sorts[q.sort!] : searching ? sorts.newest : sorts[auto];
     const limit = Math.min(1000, Math.max(1, q.limit || 100));
     const total = this.db.get<{ n: number }>(`SELECT count(*) n FROM items i WHERE ${where.join(' AND ')}`, ...args)!.n;
@@ -500,6 +508,7 @@ export class Items {
     return {
       open: per.reduce((s, p) => s + p.n, 0),
       projects: Object.fromEntries(per.map((p) => [p.project_id ?? 'none', p.n])),
+      sort: one(UNSORTED),
       bots: one("i.bot = 1 AND i.status = 'open'"),
       waiting: one("i.bot = 0 AND i.source != 'todo' AND i.status = 'waiting'"),
       snoozed: one("i.bot = 0 AND i.source != 'todo' AND i.status = 'snoozed'"),

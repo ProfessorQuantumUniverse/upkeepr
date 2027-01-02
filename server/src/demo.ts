@@ -87,7 +87,7 @@ export function seedDemo(ctx: Context) {
       url: gh ? `https://github.com/demo-maintainer/${project!.toLowerCase().replace(' ', '-')}/${e.source === 'pr' ? 'pull' : 'issues'}/${e.number}` : null, ...e,
     }, true);
     for (const m of thread) items.receiveMessage(id, { extId: String(ext++), author: 'someone', body: '', createdAt: now - m.ago * H, ...m }, { quiet: true });
-    db.update('items', id, state);
+    db.update('items', id, { sorted: +!state.unread, ...state });
     return id;
   };
   const me = { author: 'demo-maintainer', mine: true };

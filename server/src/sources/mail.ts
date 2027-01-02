@@ -131,6 +131,10 @@ export async function importMail(ctx: Context, raw: Uint8Array | ArrayBuffer | s
   const bot = !isMine && (automated || isBotLogin(ctx, address));
   const safeHtml = html ? cleanMailHtml(html).slice(0, MAX_TEXT * 3) : null;
 
+  // The mail an answer has to refer to, so that it stays in the conversation. Forwards name the original in their own header.
+  const ids = (s: string | undefined) => s?.match(/<[^<>\s]+>/g) ?? [];
+  const original = (mail === outer && forwardedBy ? (ids(header(outer, 'x-forwarded-message-id'))[0] ?? ids(outer.inReplyTo)[0] ?? ids(outer.references).at(-1)) : ids(mail.messageId)[0]) ?? null;
+
   return ctx.db.tx(() => {
     const refs: string[] = [outer.inReplyTo, outer.references, mail.inReplyTo, mail.references].filter(Boolean).join(' ').match(/<[^<>\s]+>/g) ?? [];
     if (mail !== outer && mail.messageId) refs.push(mail.messageId);
@@ -148,17 +152,19 @@ export async function importMail(ctx: Context, raw: Uint8Array | ArrayBuffer | s
     if (thread) {
       itemId = thread;
       result = 'reply';
+      const old = ctx.items.byId(itemId)!;
+      if (!isMine && !bot && date >= old.activity_at) ctx.db.update('items', itemId, { meta: JSON.stringify({ ...JSON.parse(old.meta), messageId: original }) });
       messageRow = ctx.items.receiveMessage(itemId, { extId: messageId || `mail-${date}-${address}`, kind: 'mail', author: name, mine: isMine, bot, body: text, html: safeHtml, createdAt: date });
     } else {
       const project = ctx.projects.match(subject, opts.to ?? '', comment.slice(0, 20_000), text.slice(0, 20_000));
       const r = ctx.items.receive({
         source: 'mail', extId: messageId || `mail-${date}-${address}-${subject}`, projectId: project, title: subject, body: text, html: safeHtml, author: name, mine: isMine && !forwardedBy, bot, createdAt: date,
-        meta: { address, to: opts.to ?? outer.to?.[0]?.address ?? null, forwarded: !!forwardedBy, comment: comment || undefined },
+        meta: { address, to: opts.to ?? outer.to?.[0]?.address ?? null, forwarded: !!forwardedBy, comment: comment || undefined, messageId: original },
       });
       if (!r.isNew) return 'known';
       itemId = r.id;
     }
-    for (const id of new Set([messageId, mail.messageId])) if (id) ctx.db.run('INSERT OR IGNORE INTO mail_ids (message_id, item_id) VALUES (?, ?)', id, itemId);
+    for (const id of new Set([messageId, mail.messageId, original])) if (id) ctx.db.run('INSERT OR IGNORE INTO mail_ids (message_id, item_id) VALUES (?, ?)', id, itemId);
     const files = [...mail.attachments, ...(mail !== outer ? outer.attachments.filter((a) => a !== attached) : [])];
     for (const a of files.slice(0, 20)) {
       const data = typeof a.content === 'string' ? new TextEncoder().encode(a.content) : new Uint8Array(a.content as ArrayBuffer);

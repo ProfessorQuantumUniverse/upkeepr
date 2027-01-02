@@ -73,9 +73,10 @@ The [setup guide](docs/setup.md) explains the login, reverse proxies, backups, r
 | | |
 |---|---|
 | **Today** | What needs attention, what is due and what comes next. You choose the blocks |
-| **Inbox** | Priorities, snooze until a date or the next release, waiting for a reply, notes, reply templates, search, bundles |
+| **Inbox** | New entries are sorted first. Priorities, snooze until a date or the next release, waiting for a reply, notes, reply templates, search, bundles |
 | **Releases** | Versions on GitHub, F-Droid and Google Play, and why a store is behind |
 | **Release windows** | Fixed release dates with a cutoff, and what goes into which release |
+| **AI assistant** | Optional read access over MCP, for example for Claude Code. Local network only |
 | **Statistics** | Stars, downloads, views and clones. Keeps what GitHub deletes after 14 days |
 
 ![The inbox with an open crash report](docs/inbox.jpg)

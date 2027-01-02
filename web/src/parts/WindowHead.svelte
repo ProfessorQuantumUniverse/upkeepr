@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ReleaseWindow } from '../lib/api.ts';
   import { store } from '../lib/store.svelte.ts';
-  let { w }: { w: ReleaseWindow } = $props();
+  let { w }: { w: Omit<ReleaseWindow, 'lists' | 'none'> } = $props();
   const t = $derived(store.t);
   const state = $derived({ open: t.stateOpen, closed: t.stateClosed, due: t.stateDue }[w.state]);
 </script>

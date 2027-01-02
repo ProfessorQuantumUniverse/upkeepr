@@ -72,3 +72,23 @@ it('stores attachments and unpacks attached mails', async () => {
   expect(all()[0]).toMatchObject({ author: 'Bob', title: 'Inner' });
   expect(ctx.db.all('SELECT name, mime, size FROM attachments')).toEqual([expect.objectContaining({ name: 'a.png', mime: 'image/png', size: 8 })]);
 });
+
+it('remembers which mail an answer belongs to', async () => {
+  const ref = () => all()[0]!.meta.messageId;
+  await importMail(ctx, mail({ 'Message-ID': '<a@x>', Subject: 'Help' }));
+  expect(ref()).toBe('<a@x>');
+  await importMail(ctx, mail({ 'Message-ID': '<b@x>', 'In-Reply-To': '<a@x>', Subject: 'Re: Help' }));
+  expect(ref()).toBe('<b@x>');
+  await importMail(ctx, mail({ From: 'me@example.org', 'Message-ID': '<c@x>', 'In-Reply-To': '<b@x>', Subject: 'Re: Help' }));
+  expect(ref()).toBe('<b@x>');
+});
+
+it('takes the original from a forward, and finds the conversation again', async () => {
+  const fwd = (h: Record<string, string>) => importMail(ctx, mail({ From: 'me@example.org', Subject: 'Fwd: Crash in Foo', ...h }, samples.gmail));
+  await fwd({ 'In-Reply-To': '<orig@x>', References: '<older@x> <orig@x>' });
+  expect(all()[0]!.meta.messageId).toBe('<orig@x>');
+  expect(await fwd({ References: '<orig@x> <second@x>' })).toBe('reply');
+  expect(all()).toHaveLength(1);
+  await importMail(ctx, mail({ From: 'me@example.org', Subject: 'Fwd: Other' }, samples.gmail!.replace('Crash in Foo', 'Other')));
+  expect(all().find((i) => i.title === 'Other')!.meta.messageId).toBeNull();
+});
